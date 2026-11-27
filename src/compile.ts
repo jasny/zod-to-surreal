@@ -1,4 +1,5 @@
 import { type $ZodCheckDef, type $ZodType, type $ZodTypes, safeParse } from "zod/v4/core";
+import { compileDate } from "./dates.js";
 import { serializable } from "./defaults.js";
 import { linkedTable } from "./links.js";
 import { type FieldManifest, fail } from "./model.js";
@@ -47,6 +48,8 @@ function compileInner(
   if (ancestors.has(schema)) fail(table, path, "cycle", "Recursive schemas are not supported");
   const next = new Set(ancestors).add(schema);
   const def = (schema as $ZodTypes)._zod.def;
+  const date = compileDate(schema, table, path, value);
+  if (date) return date;
   if (def.type === "default") {
     if (path.length !== 1 || def.checks?.length)
       fail(

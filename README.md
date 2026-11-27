@@ -4,50 +4,29 @@ A general-purpose TypeScript library for generating deterministic SurrealDB sche
 definitions from Zod schemas. The intended API and acceptance criteria live in
 [SPEC.md](./SPEC.md).
 
-## Status
+## Supported schemas
 
-The generator currently supports multiple `z.object` / `z.strictObject` tables
-with plain strings, booleans, and finite numbers (`string`, `bool`, `float`).
-Numbers use IEEE-754 doubles, with assertions rejecting infinities and NaN.
-`z.int()` and `z.number().int()` generate `int` fields bounded to JavaScript's
-safe integer range, from -9007199254740991 to 9007199254740991.
-Numeric `min`, `max`, `gt`, `gte`, `lt`, `lte`, `positive`, `negative`, and
-`nonnegative` checks generate equivalent inclusive or exclusive assertions.
-String `min`, `max`, and `length` count Unicode code points, matching Zod 4.6 even for
-emoji and combining marks. Wire strings must contain valid Unicode scalar values;
-unpaired JavaScript surrogates cannot be represented faithfully by the SDK.
-`.optional()` permits absence (`NONE`), `.nullable()` permits `NULL`, and
-`.nullish()` permits both. Assertions run only for present, non-null values.
-An `undefined` object property is omitted when stored; it is not stored as null.
-`z.literal`, string enums, and `z.null()` produce exact literal/union types.
-Literal values are safely quoted; nonfinite numbers, bigint, undefined, and
-unpaired surrogates are rejected.
-Arrays produce `array<T>` types, including nested arrays. Element assertions and
-array `min`, `max`, and `length` checks are enforced by the database. Array error
-paths use `*` for an element, for example `tags.*`.
-Nested objects use exact object literal types, including objects inside arrays.
-The database rejects undeclared nested properties and enforces each nested rule.
-Optional parents and nullable parents guard their children's assertions.
-Recursive objects and catchalls fail with a field path.
-Unions and discriminated unions preserve literal tags and branch-specific rules.
-For example, `z.union([z.string().min(2), z.int().min(10)])` permits `"ab"` and
-`10`, but rejects `"a"` and `9`. Branch order does not affect generated SQL.
-Required top-level `z.record(z.string(), T)` fields use typed wildcard definitions and
-assertions for every dictionary value. They never use `FLEXIBLE`. Nested
-dictionaries, optional/nullable dictionaries, constrained keys, and dictionaries inside union branches fail
-explicitly.
+| Zod construct                              | Database mapping                                   |
+| ------------------------------------------ | -------------------------------------------------- |
+| `object`, `strictObject`                   | `SCHEMAFULL` tables and exact nested object types  |
+| `string`, `boolean`, `number`              | String, bool, finite IEEE-754 float                |
+| `int`, `number().int()`                    | Integer within JavaScript's safe range             |
+| Numeric bounds and sign checks             | Inclusive/exclusive assertions                     |
+| String `min`, `max`, `length`              | Unicode code-point counts, matching Zod 4.6        |
+| `array(T)` and length bounds               | Typed arrays with element assertions               |
+| `literal`, `enum`, `null`                  | Exact literal types                                |
+| `union`, `discriminatedUnion`              | Branch-specific types, tags, and assertions        |
+| `optional`, `nullable`, `nullish`          | Distinct `NONE` and `NULL` semantics               |
+| Required top-level `record(string, T)`     | Typed wildcard fields and value assertions         |
+| Regex, email, UUID                         | Compatible regex assertions; see limits below      |
+| Bounded dates, fixed-precision UTC strings | Native `datetime`; use the SDK helpers below       |
+| Top-level `.default(...)`                  | Static SQL snapshot of the default getter's result |
 
-Regex checks support ASCII literals, positive character classes, `\d`, `\w`,
-groups, alternation, anchors, and ordinary quantifiers. Flags must be empty or
-`u`; `u` additionally permits `.` and negated classes with Unicode code-point
-semantics. Lookarounds, backreferences, Unicode properties, `\s`, and other
-flags fail explicitly. Anchors remain strict at the end of a string.
-Email and UUID checks use Zod's own compatible patterns, including versioned
-UUIDs. They remain strings in the SDK, not native SurrealDB UUID objects.
-Other types and checks fail explicitly with a
-`SchemaGenerationError` containing the table, field path, construct, and reason.
-Errors never expose partial SQL. Record IDs belong to SurrealDB and must not
-appear in a table's Zod shape. Catchalls and custom object checks are rejected.
+Other constructs fail with `SchemaGenerationError`: table, field path, construct,
+and reason. Errors never expose partial SQL. Unsupported constructs include
+custom refinements, transforms, coercion, catchalls, recursive schemas, maps,
+sets, functions, and symbols. Nested or optional/nullable dictionaries, constrained
+dictionary keys, and dictionaries inside unions also fail explicitly.
 
 ```ts
 import { z } from "zod";
@@ -65,7 +44,14 @@ strips unknown input keys; `z.strictObject` rejects them. Generated definitions
 describe parsed output. Names are escaped using the SDK's identifier encoder.
 Tables and fields are sorted so registration order does not change the output.
 
-Generation will produce text only. Applications own database connections and
+Regex checks support ASCII literals/classes, `\d`, `\w`, groups, alternation,
+anchors, and quantifiers. Only no flags or `u` are allowed; `u` also permits `.`
+and negated classes. Lookarounds, backreferences, Unicode properties, `\s`, and
+other flags fail. Email/UUID checks use Zod's own compatible patterns and remain
+SDK strings, including versioned UUIDs. Wire strings must be valid Unicode;
+unpaired JavaScript surrogates are rejected by the SDK helpers.
+
+Generation produces text only. Applications own database connections and
 execution. The first release targets fresh databases, not automatic migrations.
 
 ## Record links
@@ -113,6 +99,36 @@ reproducible schemas. Zod still evaluates its own defaults when parsing input.
 Defaults must be lossless JSON values and already satisfy the inner schema.
 Only top-level defaults are supported. Apply optional/nullable wrappers before
 `.default(...)`, and use defaults for record creation rather than patch updates.
+
+## Dates and SDK values
+
+Use `surrealDate()` for JavaScript dates bounded to UTC years 0000 through 9999,
+or declare equivalent `z.date().min(...).max(...)` bounds. Unbounded dates are
+rejected because the SDK cannot represent the entire JavaScript Date range.
+ISO datetime strings require explicit precision from 0 through 9, UTC (`Z`),
+and no extra string checks. Unspecified precision, offsets, and local times fail
+because they cannot be mapped losslessly under this contract.
+
+```ts
+import { fromSurrealRecord, surrealDate, toSurrealRecord } from "zod-to-surreal";
+
+const Event = defineTable({
+  name: "event",
+  schema: z.object({ at: surrealDate(), exact: z.iso.datetime({ precision: 9 }) }),
+});
+const wire = toSurrealRecord(Event, {
+  at: new Date("2024-01-01T00:00:00Z"),
+  exact: "2024-01-01T00:00:00.123456789Z",
+});
+// Send wire to the SDK. Both fields are SDK DateTime values.
+const parsed = fromSurrealRecord(Event, wire);
+// parsed.at is Date; parsed.exact is a string with nine fractional digits.
+```
+
+The helpers parse with Zod, convert nested datetime values, omit undefined object
+properties, preserve RecordId values, and reject unpaired surrogates. Reading a
+record removes its database-owned `id` before validation. Database assertions
+reject datetime precision that the declared Zod schema cannot represent.
 
 ## Development
 
