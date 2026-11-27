@@ -38,6 +38,18 @@ function name(value: string, table: string, path: readonly string[]): string {
 
 function compile(schema: $ZodType, table: string, path: readonly string[]): FieldManifest {
   const def = (schema as $ZodTypes)._zod.def;
+  if (def.type === "optional" || def.type === "nullable") {
+    if (def.checks?.length) fail(table, path, def.type, "Custom wrapper checks are not supported");
+    const inner = compile(def.innerType, table, path);
+    const empty = def.type === "optional" ? "NONE" : "NULL";
+    return {
+      path,
+      type: def.type === "optional" ? `option<${inner.type}>` : `${inner.type} | null`,
+      assertions: inner.assertions.length
+        ? [`($value = ${empty} OR (${inner.assertions.join(" AND ")}))`]
+        : [],
+    };
+  }
   if (def.type === "number" && !def.coerce) {
     const checks = [...(def.checks?.map((check) => check._zod.def) ?? [])];
     if ("check" in def) checks.push(def as $ZodCheckDef);

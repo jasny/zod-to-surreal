@@ -31,7 +31,10 @@ export async function parity(
       const id = new RecordId("sample", String(count++));
       const parsed = table.schema.parse({ value });
       await db.create(id).content(parsed);
-      expect(await db.select(id)).toEqual({ id, ...parsed });
+      expect(await db.select(id)).toEqual({
+        id,
+        ...Object.fromEntries(Object.entries(parsed).filter(([, entry]) => entry !== undefined)),
+      });
     }
     for (const value of invalid) {
       expect(table.schema.safeParse({ value }).success).toBe(false);

@@ -16,6 +16,9 @@ Numeric `min`, `max`, `gt`, `gte`, `lt`, `lte`, `positive`, `negative`, and
 String `min`, `max`, and `length` count Unicode code points, matching Zod 4.6 even for
 emoji and combining marks. Wire strings must contain valid Unicode scalar values;
 unpaired JavaScript surrogates cannot be represented faithfully by the SDK.
+`.optional()` permits absence (`NONE`), `.nullable()` permits `NULL`, and
+`.nullish()` permits both. Assertions run only for present, non-null values.
+An `undefined` object property is omitted when stored; it is not stored as null.
 Other types and checks fail explicitly with a
 `SchemaGenerationError` containing the table, field path, construct, and reason.
 Errors never expose partial SQL. Record IDs belong to SurrealDB and must not
