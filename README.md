@@ -130,6 +130,11 @@ properties, preserve RecordId values, and reject unpaired surrogates. Reading a
 record removes its database-owned `id` before validation. Database assertions
 reject datetime precision that the declared Zod schema cannot represent.
 
+The acceptance test combines multiple tables, nested objects, arrays, tagged
+unions, constraints, defaults, dictionaries, dates, record links, and indexes.
+It executes the SQL in the pinned engine and checks valid round-trips and
+representative values rejected by both Zod and the database.
+
 ## Development
 
 Use Node.js 24 (see `.node-version`) and npm. The tooling supports Node.js 22.12+,
