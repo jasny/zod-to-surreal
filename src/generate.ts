@@ -38,6 +38,32 @@ function name(value: string, table: string, path: readonly string[]): string {
 
 function compile(schema: $ZodType, table: string, path: readonly string[]): FieldManifest {
   const def = (schema as $ZodTypes)._zod.def;
+  if (def.type === "literal" || def.type === "enum" || def.type === "null") {
+    if (def.checks?.length) fail(table, path, def.type, "Custom literal checks are not supported");
+    const values =
+      def.type === "literal"
+        ? def.values
+        : def.type === "enum"
+          ? Object.values(def.entries)
+          : [null];
+    const literals = values.map((value) => {
+      if (
+        value === null ||
+        typeof value === "boolean" ||
+        (typeof value === "string" && !/[\p{Cs}]/u.test(value)) ||
+        (typeof value === "number" && Number.isFinite(value))
+      )
+        return JSON.stringify(value);
+      return fail(
+        table,
+        path,
+        def.type,
+        "Expected a finite number, boolean, valid Unicode string, or null literal",
+      );
+    });
+    if (!literals.length) fail(table, path, def.type, "Empty literal sets are not supported");
+    return { path, type: [...new Set(literals)].sort(compare).join(" | "), assertions: [] };
+  }
   if (def.type === "optional" || def.type === "nullable") {
     if (def.checks?.length) fail(table, path, def.type, "Custom wrapper checks are not supported");
     const inner = compile(def.innerType, table, path);
