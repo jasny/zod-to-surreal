@@ -22,6 +22,9 @@ test.each([
   },
   { schema: z.string().regex(/^[^a]+$/u), valid: ["😀", "b"], invalid: ["a", "ab"] },
   { schema: z.string().regex(/x\/y/), valid: ["x/y"], invalid: ["xy"] },
+  { schema: z.string().regex(/^[[]+$/), valid: ["[", "[["], invalid: ["]", "a"] },
+  { schema: z.string().regex(/^\[a\]$/), valid: ["[a]"], invalid: ["a"] },
+  { schema: z.string().regex(/^a]$/), valid: ["a]"], invalid: ["a"] },
 ])("common regex subset has matching semantics: $schema", async ({ schema, valid, invalid }) => {
   await parity(schema, valid, invalid);
 });
@@ -39,6 +42,15 @@ test("unsupported regex constructs fail without dropping validation", () => {
     /\s/,
     /\p{L}/u,
     /é/,
+    // biome-ignore lint/correctness/noEmptyCharacterClassInRegex: Exercise rejected caller input.
+    /[]/,
+    // biome-ignore lint/correctness/noEmptyCharacterClassInRegex: Exercise rejected caller input.
+    /[^]/u,
+    /[a&&b]/,
+    /[a~~b]/,
+    /a{1001}/,
+    /(a{1000}){1000}/,
+    /a{bad}/,
   ]) {
     expect(() =>
       generateSurrealSchema([

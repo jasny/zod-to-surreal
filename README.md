@@ -50,6 +50,8 @@ and negated classes. Lookarounds, backreferences, Unicode properties, `\s`, and
 other flags fail. Email/UUID checks use Zod's own compatible patterns and remain
 SDK strings, including versioned UUIDs. Wire strings must be valid Unicode;
 unpaired JavaScript surrogates are rejected by the SDK helpers.
+Empty classes and class-set operators fail. Numeric repetition bounds are capped
+at 1000, with a conservative total expansion limit for nested repetitions.
 
 Generation produces text only. Applications own database connections and
 execution. The first release targets fresh databases, not automatic migrations.
