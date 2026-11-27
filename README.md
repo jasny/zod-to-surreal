@@ -13,6 +13,9 @@ Numbers use IEEE-754 doubles, with assertions rejecting infinities and NaN.
 safe integer range, from -9007199254740991 to 9007199254740991.
 Numeric `min`, `max`, `gt`, `gte`, `lt`, `lte`, `positive`, `negative`, and
 `nonnegative` checks generate equivalent inclusive or exclusive assertions.
+String `min`, `max`, and `length` count Unicode code points, matching Zod 4.6 even for
+emoji and combining marks. Wire strings must contain valid Unicode scalar values;
+unpaired JavaScript surrogates cannot be represented faithfully by the SDK.
 Other types and checks fail explicitly with a
 `SchemaGenerationError` containing the table, field path, construct, and reason.
 Errors never expose partial SQL. Record IDs belong to SurrealDB and must not

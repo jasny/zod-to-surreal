@@ -73,10 +73,39 @@ function compile(schema: $ZodType, table: string, path: readonly string[]): Fiel
       assertions: [...new Set(assertions)].sort(compare),
     };
   }
-  if (def.checks?.length) fail(table, path, def.type, "Checks are not supported yet");
   if (def.type === "string" && !def.coerce && !("format" in def)) {
-    return { path, type: "string", assertions: [] };
+    const assertions: string[] = [];
+    const length = "string::len($value)";
+    for (const check of def.checks ?? []) {
+      const rule = check._zod.def;
+      if (
+        rule.check === "min_length" &&
+        "minimum" in rule &&
+        Number.isSafeInteger(rule.minimum) &&
+        Number(rule.minimum) >= 0
+      ) {
+        assertions.push(`${length} >= ${rule.minimum}`);
+      } else if (
+        rule.check === "max_length" &&
+        "maximum" in rule &&
+        Number.isSafeInteger(rule.maximum) &&
+        Number(rule.maximum) >= 0
+      ) {
+        assertions.push(`${length} <= ${rule.maximum}`);
+      } else if (
+        rule.check === "length_equals" &&
+        "length" in rule &&
+        Number.isSafeInteger(rule.length) &&
+        Number(rule.length) >= 0
+      ) {
+        assertions.push(`${length} = ${rule.length}`);
+      } else {
+        fail(table, path, rule.check, "Unsupported string check");
+      }
+    }
+    return { path, type: "string", assertions: [...new Set(assertions)].sort(compare) };
   }
+  if (def.checks?.length) fail(table, path, def.type, "Checks are not supported yet");
   if (def.type === "boolean" && !def.coerce) {
     return { path, type: "bool", assertions: [] };
   }

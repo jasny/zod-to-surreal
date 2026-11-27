@@ -21,7 +21,7 @@ test("generates stable tables and fields with a manifest", () => {
 
 test.each([
   z.bigint(),
-  z.string().min(1),
+  z.string().startsWith("a"),
   z.string().refine(() => true),
   z.coerce.string(),
   z.email(),
