@@ -8,7 +8,7 @@ import {
   type TableDefinition,
   type TableManifest,
 } from "./model.js";
-import { compare, identifier } from "./sql.js";
+import { compare, identifier, literal } from "./sql.js";
 
 export function defineTable<const T extends TableDefinition>(definition: T): T {
   return definition;
@@ -80,7 +80,7 @@ export function generateSurrealSchema(definitions: readonly TableDefinition[]): 
       } = compile(def.shape[key] as $ZodType, table.name, [key], "$value", new Set(), defaults);
       fields.push({ ...field, ...(references.length ? { references } : {}) });
       statements.push(
-        `DEFINE FIELD ${field.path.map(identifier).join(".")} ON TABLE ${tableName} TYPE ${field.type}${Object.hasOwn(field, "default") ? ` DEFAULT ${JSON.stringify(field.default)}` : ""}${field.assertions.length ? ` ASSERT ${field.assertions.join(" AND ")}` : ""};`,
+        `DEFINE FIELD ${field.path.map(identifier).join(".")} ON TABLE ${tableName} TYPE ${field.type}${Object.hasOwn(field, "default") ? ` DEFAULT ${literal(field.default)}` : ""}${field.assertions.length ? ` ASSERT ${field.assertions.join(" AND ")}` : ""};`,
       );
       if (dictionaryValue) {
         fields.push(dictionaryValue);

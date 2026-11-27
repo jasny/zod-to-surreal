@@ -5,7 +5,7 @@ export function serializable(value: unknown, ancestors: ReadonlySet<object> = ne
     value === null ||
     typeof value === "boolean" ||
     (typeof value === "string" && !/[\p{Cs}]/u.test(value)) ||
-    (typeof value === "number" && Number.isFinite(value))
+    (typeof value === "number" && Number.isFinite(value) && !Object.is(value, -0))
   )
     return value;
   if (typeof value !== "object" || ancestors.has(value))

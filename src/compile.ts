@@ -1,10 +1,10 @@
-import { type $ZodCheckDef, type $ZodType, type $ZodTypes, safeParse } from "zod/v4/core";
+import { type $ZodCheckDef, type $ZodType, type $ZodTypes, safeParse, util } from "zod/v4/core";
 import { compileDate } from "./dates.js";
 import { serializable } from "./defaults.js";
 import { linkedTable } from "./links.js";
 import { type FieldManifest, fail } from "./model.js";
 import { regexAssertion } from "./regex.js";
-import { compare, identifier } from "./sql.js";
+import { compare, identifier, literal } from "./sql.js";
 
 interface CompiledField extends FieldManifest {
   readonly matches: string;
@@ -207,7 +207,7 @@ function compileInner(
       def.type === "literal"
         ? def.values
         : def.type === "enum"
-          ? Object.values(def.entries)
+          ? util.getEnumValues(def.entries)
           : [null];
     const literals = values.map((value) => {
       if (
@@ -216,7 +216,7 @@ function compileInner(
         (typeof value === "string" && !/[\p{Cs}]/u.test(value)) ||
         (typeof value === "number" && Number.isFinite(value))
       )
-        return JSON.stringify(value);
+        return literal(value);
       return fail(
         table,
         path,
@@ -278,7 +278,7 @@ function compileInner(
       ) {
         const operator = check.check === "greater_than" ? ">" : "<";
         assertions.push(
-          `${value} ${operator}${check.inclusive ? "=" : ""} ${JSON.stringify(check.value)}`,
+          `${value} ${operator}${check.inclusive ? "=" : ""} ${literal(check.value)}`,
         );
       } else {
         fail(table, path, check.check, "Unsupported numeric check");

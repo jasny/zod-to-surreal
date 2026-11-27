@@ -8,6 +8,7 @@ test("numbers preserve finite JavaScript doubles and reject nonfinite values", a
     z.number(),
     [
       0,
+      -0,
       -1,
       1.5,
       Number.MAX_VALUE,
@@ -48,6 +49,7 @@ test.each([
   { schema: z.number().nonnegative(), valid: [0, 1], invalid: [-1] },
   { schema: z.number().negative(), valid: [-1], invalid: [0, 1] },
   { schema: z.int().min(0).max(10), valid: [0, 10], invalid: [-1, 11, 0.5] },
+  { schema: z.number().min(1e20).max(1e21), valid: [1e20, 1e21], invalid: [1e19, 1e22] },
 ])("numeric bounds match Zod: $schema", async ({ schema, valid, invalid }) => {
   await parity(schema, valid, invalid);
 });

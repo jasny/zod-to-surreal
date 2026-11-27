@@ -97,6 +97,8 @@ It may produce different SQL on the next generation; use static values for
 reproducible schemas. Zod still evaluates its own defaults when parsing input.
 
 Defaults must be lossless JSON values and already satisfy the inner schema.
+Nonfinite numbers and negative-zero defaults are rejected. Large numeric literals
+use float syntax to retain the SDK's JavaScript number representation.
 Only top-level defaults are supported. Apply optional/nullable wrappers before
 `.default(...)`, and use defaults for record creation rather than patch updates.
 

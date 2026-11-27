@@ -39,6 +39,7 @@ test("defaults reject unsupported serialization, invalid outputs, nested default
   for (const value of [
     z.string().min(2).default("a"),
     z.number().default(Infinity),
+    z.number().default(-0),
     z.string().default(undefined as unknown as string),
     z.object({ name: z.string() }).default({ name: "Ada", extra: true } as { name: string }),
     z.object({ value: z.string().default("a") }),
@@ -55,4 +56,15 @@ test("defaults reject unsupported serialization, invalid outputs, nested default
   expect(() =>
     compile(z.record(z.string(), z.string()).default(cyclic as Record<string, string>)),
   ).toThrow();
+});
+
+test("large numeric defaults stay JavaScript numbers after a database round-trip", async () => {
+  const result = generateSurrealSchema([
+    { name: "sample", schema: z.object({ value: z.number().default(1e20) }) },
+  ]);
+  await withDatabase(result.surql, async (db) => {
+    const id = new RecordId("sample", "one");
+    await db.create(id).content({});
+    expect(await db.select(id)).toEqual({ id, value: 1e20 });
+  });
 });
