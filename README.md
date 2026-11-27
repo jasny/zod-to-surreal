@@ -87,6 +87,21 @@ Register every referenced table. Definitions are ordered by their dependencies;
 missing and cyclic references fail before SQL is returned. Links validate identity
 and table membership, not whether a target record currently exists.
 
+## Indexes
+
+```ts
+const User = defineTable({
+  name: "user",
+  schema: z.object({ tenant: z.string(), email: z.email() }),
+  indexes: [{ name: "tenant_email", fields: ["tenant", "email"], unique: true }],
+});
+```
+
+Indexes may be ordinary or unique, with one or multiple fields. A string names a
+literal top-level field; use an array such as `["profile", "display.name"]` for a
+nested path. Composite field order is preserved. Unknown fields, duplicate names,
+empty indexes, and unknown metadata options fail before SQL is returned.
+
 ## Development
 
 Use Node.js 24 (see `.node-version`) and npm. The tooling supports Node.js 22.12+,

@@ -1,5 +1,6 @@
 import type { $ZodType } from "zod/v4/core";
 import { compile } from "./compile.js";
+import { compileIndexes } from "./indexes.js";
 import {
   type FieldManifest,
   fail,
@@ -30,6 +31,16 @@ export function generateSurrealSchema(definitions: readonly TableDefinition[]): 
   const tables: TableManifest[] = [];
   const groups = new Map<string, string[]>();
   const names = new Set<string>();
+
+  for (const table of definitions) {
+    if (
+      !table ||
+      typeof table.name !== "string" ||
+      !table.schema?._zod ||
+      Object.keys(table).some((key) => !["name", "schema", "indexes"].includes(key))
+    )
+      fail("<metadata>", [], "table", "Expected name, Zod object schema, and optional indexes");
+  }
 
   for (const table of [...definitions].sort((a, b) => compare(a.name, b.name))) {
     const tableName = name(table.name, table.name, []);
@@ -77,9 +88,16 @@ export function generateSurrealSchema(definitions: readonly TableDefinition[]): 
         );
       }
     }
+    const indexes = compileIndexes(table);
+    for (const index of indexes) {
+      statements.push(
+        `DEFINE INDEX ${identifier(index.name)} ON TABLE ${tableName} FIELDS ${index.fields.map((path) => path.map(identifier).join(".")).join(", ")}${index.unique ? " UNIQUE" : ""};`,
+      );
+    }
     tables.push({
       name: table.name,
       fields,
+      indexes,
       references: [...new Set(fields.flatMap((field) => field.references ?? []))].sort(compare),
     });
     groups.set(table.name, statements);

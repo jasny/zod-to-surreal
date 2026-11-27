@@ -4,6 +4,8 @@ export type {
   Diagnostic,
   FieldManifest,
   GenerationResult,
+  IndexDefinition,
+  IndexManifest,
   TableDefinition,
   TableManifest,
 } from "./model.js";

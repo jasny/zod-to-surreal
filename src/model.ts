@@ -3,6 +3,19 @@ import type { $ZodObject } from "zod/v4/core";
 export interface TableDefinition {
   readonly name: string;
   readonly schema: $ZodObject;
+  readonly indexes?: readonly IndexDefinition[];
+}
+
+export interface IndexDefinition {
+  readonly name: string;
+  readonly fields: readonly (string | readonly string[])[];
+  readonly unique?: boolean;
+}
+
+export interface IndexManifest {
+  readonly name: string;
+  readonly fields: readonly (readonly string[])[];
+  readonly unique: boolean;
 }
 
 export interface Diagnostic {
@@ -38,6 +51,7 @@ export interface TableManifest {
   readonly name: string;
   readonly fields: readonly FieldManifest[];
   readonly references: readonly string[];
+  readonly indexes: readonly IndexManifest[];
 }
 
 export interface GenerationResult {
