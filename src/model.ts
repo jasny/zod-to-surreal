@@ -46,3 +46,14 @@ export interface GenerationResult {
   };
   readonly diagnostics: readonly Diagnostic[];
 }
+
+export function fail(
+  table: string,
+  path: readonly string[],
+  construct: string,
+  reason: string,
+): never {
+  throw new SchemaGenerationError([
+    { severity: "error", table, path: [...path], construct, reason },
+  ]);
+}

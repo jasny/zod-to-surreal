@@ -22,6 +22,9 @@ An `undefined` object property is omitted when stored; it is not stored as null.
 `z.literal`, string enums, and `z.null()` produce exact literal/union types.
 Literal values are safely quoted; nonfinite numbers, bigint, undefined, and
 unpaired surrogates are rejected.
+Arrays produce `array<T>` types, including nested arrays. Element assertions and
+array `min`, `max`, and `length` checks are enforced by the database. Array error
+paths use `*` for an element, for example `tags.*`.
 Other types and checks fail explicitly with a
 `SchemaGenerationError` containing the table, field path, construct, and reason.
 Errors never expose partial SQL. Record IDs belong to SurrealDB and must not
