@@ -38,6 +38,14 @@ function name(value: string, table: string, path: readonly string[]): string {
 
 function compile(schema: $ZodType, table: string, path: readonly string[]): FieldManifest {
   const def = (schema as $ZodTypes)._zod.def;
+  if (def.type === "number" && !def.coerce && !("check" in def)) {
+    if (def.checks?.length) fail(table, path, "number", "Checks are not supported yet");
+    return {
+      path,
+      type: "float",
+      assertions: ["$value >= -1.7976931348623157e308f", "$value <= 1.7976931348623157e308f"],
+    };
+  }
   if (def.checks?.length) fail(table, path, def.type, "Checks are not supported yet");
   if (def.type === "string" && !def.coerce && !("format" in def)) {
     return { path, type: "string", assertions: [] };
@@ -84,7 +92,7 @@ export function generateSurrealSchema(definitions: readonly TableDefinition[]): 
       const field = compile(def.shape[key] as $ZodType, table.name, [key]);
       fields.push(field);
       statements.push(
-        `DEFINE FIELD ${field.path.map(identifier).join(".")} ON TABLE ${tableName} TYPE ${field.type};`,
+        `DEFINE FIELD ${field.path.map(identifier).join(".")} ON TABLE ${tableName} TYPE ${field.type}${field.assertions.length ? ` ASSERT ${field.assertions.join(" AND ")}` : ""};`,
       );
     }
     tables.push({ name: table.name, fields });

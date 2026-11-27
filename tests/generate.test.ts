@@ -20,7 +20,7 @@ test("generates stable tables and fields with a manifest", () => {
 });
 
 test.each([
-  z.number(),
+  z.bigint(),
   z.string().min(1),
   z.string().refine(() => true),
   z.coerce.string(),
