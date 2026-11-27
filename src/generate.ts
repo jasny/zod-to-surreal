@@ -42,6 +42,9 @@ function compile(schema: $ZodType, table: string, path: readonly string[]): Fiel
   if (def.type === "string" && !def.coerce && !("format" in def)) {
     return { path, type: "string", assertions: [] };
   }
+  if (def.type === "boolean" && !def.coerce) {
+    return { path, type: "bool", assertions: [] };
+  }
   return fail(table, path, def.type, "Unsupported Zod construct");
 }
 
