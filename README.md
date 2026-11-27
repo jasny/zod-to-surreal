@@ -32,6 +32,10 @@ Recursive objects and catchalls fail with a field path.
 Unions and discriminated unions preserve literal tags and branch-specific rules.
 For example, `z.union([z.string().min(2), z.int().min(10)])` permits `"ab"` and
 `10`, but rejects `"a"` and `9`. Branch order does not affect generated SQL.
+Required top-level `z.record(z.string(), T)` fields use typed wildcard definitions and
+assertions for every dictionary value. They never use `FLEXIBLE`. Nested
+dictionaries, optional/nullable dictionaries, constrained keys, and dictionaries inside union branches fail
+explicitly.
 Other types and checks fail explicitly with a
 `SchemaGenerationError` containing the table, field path, construct, and reason.
 Errors never expose partial SQL. Record IDs belong to SurrealDB and must not

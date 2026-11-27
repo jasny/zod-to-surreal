@@ -4,6 +4,7 @@ import { compare, identifier } from "./sql.js";
 
 interface CompiledField extends FieldManifest {
   readonly matches: string;
+  readonly dictionaryValue?: FieldManifest;
 }
 
 export function compile(
@@ -35,14 +36,38 @@ function compileInner(
   path: readonly string[],
   value = "$value",
   ancestors: ReadonlySet<$ZodType> = new Set(),
-): FieldManifest & { matches?: string } {
+): FieldManifest & { matches?: string; dictionaryValue?: FieldManifest } {
   if (ancestors.has(schema)) fail(table, path, "cycle", "Recursive schemas are not supported");
   const next = new Set(ancestors).add(schema);
   const def = (schema as $ZodTypes)._zod.def;
+  if (def.type === "record") {
+    if (path.length !== 1)
+      fail(table, path, "record", "Dictionaries currently require a top-level field");
+    const key = (def.keyType as $ZodTypes)._zod.def;
+    if (
+      key.type !== "string" ||
+      key.coerce ||
+      "format" in key ||
+      key.checks?.length ||
+      def.checks?.length
+    )
+      fail(table, path, "record", "Expected plain string keys and no custom record checks");
+    const inner = compile(def.valueType, table, [...path, "*"], "$this", next);
+    const assertions = [`array::len(object::values(${value})[WHERE NOT (${inner.matches})]) = 0`];
+    return {
+      path,
+      type: "object",
+      assertions,
+      matches: `(IF type::is_object(${value}) THEN (${assertions.join(" AND ")}) ELSE false END)`,
+      dictionaryValue: { path: [...path, "*"], type: inner.type, assertions: [] },
+    };
+  }
   if (def.type === "union") {
     if (def.checks?.length) fail(table, path, "union", "Custom union checks are not supported");
     if (!def.options.length) fail(table, path, "union", "Empty unions are not supported");
     const branches = def.options.map((option) => compile(option, table, path, value, next));
+    if (branches.some((branch) => branch.dictionaryValue))
+      fail(table, path, "union", "Dictionaries inside unions are not supported");
     const matches = `(${[...new Set(branches.map((branch) => branch.matches))].sort(compare).join(" OR ")})`;
     return {
       path,
@@ -154,6 +179,13 @@ function compileInner(
   if (def.type === "optional" || def.type === "nullable") {
     if (def.checks?.length) fail(table, path, def.type, "Custom wrapper checks are not supported");
     const inner = compile(def.innerType, table, path, value, next);
+    if (inner.dictionaryValue)
+      fail(
+        table,
+        path,
+        def.type,
+        "Optional or nullable dictionaries are not supported by the target wildcard schema",
+      );
     const empty = def.type === "optional" ? "NONE" : "NULL";
     return {
       path,

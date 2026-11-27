@@ -59,13 +59,21 @@ export function generateSurrealSchema(definitions: readonly TableDefinition[]): 
           "id",
           "SurrealDB owns the record id; omit it from the table schema",
         );
-      const { matches: _matches, ...field } = compile(def.shape[key] as $ZodType, table.name, [
-        key,
-      ]);
+      const {
+        matches: _matches,
+        dictionaryValue,
+        ...field
+      } = compile(def.shape[key] as $ZodType, table.name, [key]);
       fields.push(field);
       statements.push(
         `DEFINE FIELD ${field.path.map(identifier).join(".")} ON TABLE ${tableName} TYPE ${field.type}${field.assertions.length ? ` ASSERT ${field.assertions.join(" AND ")}` : ""};`,
       );
+      if (dictionaryValue) {
+        fields.push(dictionaryValue);
+        statements.push(
+          `DEFINE FIELD ${field.path.map(identifier).join(".")}.* ON TABLE ${tableName} TYPE ${dictionaryValue.type};`,
+        );
+      }
     }
     tables.push({ name: table.name, fields });
   }
