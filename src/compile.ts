@@ -2,21 +2,61 @@ import type { $ZodCheckDef, $ZodType, $ZodTypes } from "zod/v4/core";
 import { type FieldManifest, fail } from "./model.js";
 import { compare, identifier } from "./sql.js";
 
+interface CompiledField extends FieldManifest {
+  readonly matches: string;
+}
+
 export function compile(
   schema: $ZodType,
   table: string,
   path: readonly string[],
   value = "$value",
   ancestors: ReadonlySet<$ZodType> = new Set(),
-): FieldManifest {
+): CompiledField {
+  const field = compileInner(schema, table, path, value, ancestors);
+  const def = schema._zod.def;
+  const guard =
+    def.type === "string"
+      ? `type::is_string(${value})`
+      : def.type === "boolean"
+        ? `type::is_bool(${value})`
+        : `type::is_number(${value})${field.type === "int" ? ` AND math::floor(${value}) = ${value}` : ""}`;
+  return {
+    ...field,
+    matches:
+      field.matches ??
+      `(IF ${guard} THEN (${field.assertions.join(" AND ") || "true"}) ELSE false END)`,
+  };
+}
+
+function compileInner(
+  schema: $ZodType,
+  table: string,
+  path: readonly string[],
+  value = "$value",
+  ancestors: ReadonlySet<$ZodType> = new Set(),
+): FieldManifest & { matches?: string } {
   if (ancestors.has(schema)) fail(table, path, "cycle", "Recursive schemas are not supported");
   const next = new Set(ancestors).add(schema);
   const def = (schema as $ZodTypes)._zod.def;
+  if (def.type === "union") {
+    if (def.checks?.length) fail(table, path, "union", "Custom union checks are not supported");
+    if (!def.options.length) fail(table, path, "union", "Empty unions are not supported");
+    const branches = def.options.map((option) => compile(option, table, path, value, next));
+    const matches = `(${[...new Set(branches.map((branch) => branch.matches))].sort(compare).join(" OR ")})`;
+    return {
+      path,
+      type: [...new Set(branches.map((branch) => branch.type))].sort(compare).join(" | "),
+      assertions: [matches],
+      matches,
+    };
+  }
   if (def.type === "object") {
     if (def.checks?.length || (def.catchall && def.catchall._zod.def.type !== "never"))
       fail(table, path, "object", "Expected named properties without catchalls or custom checks");
     const properties: string[] = [];
     const assertions: string[] = [];
+    const predicates: string[] = [];
     for (const key of Object.keys(def.shape).sort(compare)) {
       let quoted: string;
       try {
@@ -33,8 +73,14 @@ export function compile(
       );
       properties.push(`${quoted}: ${child.type}`);
       assertions.push(...child.assertions);
+      predicates.push(child.matches);
     }
-    return { path, type: `{ ${properties.join(", ")} }`, assertions };
+    return {
+      path,
+      type: `{ ${properties.join(", ")} }`,
+      assertions,
+      matches: `(IF type::is_object(${value}) THEN (object::keys(${value}) ALLINSIDE ${JSON.stringify(Object.keys(def.shape).sort(compare))}${predicates.length ? ` AND ${predicates.join(" AND ")}` : ""}) ELSE false END)`,
+    };
   }
   if (def.type === "array") {
     const item = "$this";
@@ -70,6 +116,7 @@ export function compile(
     return {
       path,
       type: `array<${inner.type}>`,
+      matches: `(IF type::is_array(${value}) THEN (array::len(${value}[WHERE NOT (${inner.matches})]) = 0 AND (${assertions.join(" AND ") || "true"})) ELSE false END)`,
       assertions: [...new Set(assertions)].sort(compare),
     };
   }
@@ -97,7 +144,12 @@ export function compile(
       );
     });
     if (!literals.length) fail(table, path, def.type, "Empty literal sets are not supported");
-    return { path, type: [...new Set(literals)].sort(compare).join(" | "), assertions: [] };
+    return {
+      path,
+      type: [...new Set(literals)].sort(compare).join(" | "),
+      assertions: [],
+      matches: `${value} IN [${[...new Set(literals)].sort(compare).join(", ")}]`,
+    };
   }
   if (def.type === "optional" || def.type === "nullable") {
     if (def.checks?.length) fail(table, path, def.type, "Custom wrapper checks are not supported");
@@ -105,7 +157,8 @@ export function compile(
     const empty = def.type === "optional" ? "NONE" : "NULL";
     return {
       path,
-      type: def.type === "optional" ? `option<${inner.type}>` : `${inner.type} | null`,
+      type: def.type === "optional" ? `none | ${inner.type}` : `${inner.type} | null`,
+      matches: `(${value} = ${empty} OR ${inner.matches})`,
       assertions: inner.assertions.length
         ? [`(${value} = ${empty} OR (${inner.assertions.join(" AND ")}))`]
         : [],

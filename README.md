@@ -29,6 +29,9 @@ Nested objects use exact object literal types, including objects inside arrays.
 The database rejects undeclared nested properties and enforces each nested rule.
 Optional parents and nullable parents guard their children's assertions.
 Recursive objects and catchalls fail with a field path.
+Unions and discriminated unions preserve literal tags and branch-specific rules.
+For example, `z.union([z.string().min(2), z.int().min(10)])` permits `"ab"` and
+`10`, but rejects `"a"` and `9`. Branch order does not affect generated SQL.
 Other types and checks fail explicitly with a
 `SchemaGenerationError` containing the table, field path, construct, and reason.
 Errors never expose partial SQL. Record IDs belong to SurrealDB and must not
