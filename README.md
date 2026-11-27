@@ -102,6 +102,18 @@ literal top-level field; use an array such as `["profile", "display.name"]` for 
 nested path. Composite field order is preserved. Unknown fields, duplicate names,
 empty indexes, and unknown metadata options fail before SQL is returned.
 
+## Defaults
+
+`z.string().min(2).default("Ada")` generates a database `DEFAULT`. Each default
+getter is read once per generation, including callback defaults. A callback's
+result is frozen into that generation's SQL, not evaluated by the database.
+It may produce different SQL on the next generation; use static values for
+reproducible schemas. Zod still evaluates its own defaults when parsing input.
+
+Defaults must be lossless JSON values and already satisfy the inner schema.
+Only top-level defaults are supported. Apply optional/nullable wrappers before
+`.default(...)`, and use defaults for record creation rather than patch updates.
+
 ## Development
 
 Use Node.js 24 (see `.node-version`) and npm. The tooling supports Node.js 22.12+,

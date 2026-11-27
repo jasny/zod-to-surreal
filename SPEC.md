@@ -61,7 +61,7 @@ The generator must never emit partial success when it encounters an unsupported 
 | `z.literal`, `z.enum`, unions of supported types/objects | SurrealDB literal or union types; preserve discriminator fields |
 | `z.discriminatedUnion` | Equivalent tagged object union, including literal discriminator values |
 | `.optional()`, `.nullable()`, `.nullish()` | Preserve the distinction between absent (`NONE`) and `NULL` |
-| Static, serializable `.default(value)` | Equivalent database `DEFAULT`, when semantics match |
+| Serializable `.default(valueOrFunction)` | Equivalent database `DEFAULT`, when semantics match |
 | Multiple tables | Stable output order and references to declared tables |
 | Ordinary and unique indexes | Explicit `DEFINE INDEX` statements, including composite indexes |
 
@@ -73,7 +73,7 @@ Record IDs and `record<table>` links are common SurrealDB features and belong in
 
 - Support a Zod construct only when the generated database rule has understood semantics. Differences in regex engines, string length counting, numeric values, dates, or default timing must be tested and documented. If equivalence cannot be established for a construct, reject it in the initial release.
 - Reject arbitrary `.refine()`, `.superRefine()`, `.transform()`, `.preprocess()`, coercion, async validation, functions, symbols, maps, sets, and custom Zod validators unless a later release adds a specific mapping. Do not drop refinements silently.
-- Reject dynamic defaults and transforms. A static default is supported only when it serializes safely and the database behavior matches the Zod output contract.
+- Read each default getter once per generation, including callback defaults, and emit its serializable result as a static database DEFAULT. Callback defaults may execute user code and produce different SQL across generations. Never emit a database-side callback. Reject transforms and defaults whose values do not match the parsed output contract.
 - Do not silently turn unknown types into SurrealDB `any`, or a typed object into `FLEXIBLE`.
 - Escape and quote table, field, and index identifiers and literal values safely. Reject invalid metadata before emitting SQL.
 - Generate the same bytes for equivalent input, independent of object registration order where dependencies permit. Report cyclic or missing table references.

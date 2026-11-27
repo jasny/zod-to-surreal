@@ -1,4 +1,5 @@
-import type { $ZodCheckDef, $ZodType, $ZodTypes } from "zod/v4/core";
+import { type $ZodCheckDef, type $ZodType, type $ZodTypes, safeParse } from "zod/v4/core";
+import { serializable } from "./defaults.js";
 import { linkedTable } from "./links.js";
 import { type FieldManifest, fail } from "./model.js";
 import { regexAssertion } from "./regex.js";
@@ -16,8 +17,9 @@ export function compile(
   path: readonly string[],
   value = "$value",
   ancestors: ReadonlySet<$ZodType> = new Set(),
+  defaults: Map<object, unknown> = new Map(),
 ): CompiledField {
-  const field = compileInner(schema, table, path, value, ancestors);
+  const field = compileInner(schema, table, path, value, ancestors, defaults);
   const def = schema._zod.def;
   const guard =
     def.type === "string"
@@ -40,10 +42,37 @@ function compileInner(
   path: readonly string[],
   value = "$value",
   ancestors: ReadonlySet<$ZodType> = new Set(),
+  defaults: Map<object, unknown> = new Map(),
 ): FieldManifest & { matches?: string; dictionaryValue?: FieldManifest } {
   if (ancestors.has(schema)) fail(table, path, "cycle", "Recursive schemas are not supported");
   const next = new Set(ancestors).add(schema);
   const def = (schema as $ZodTypes)._zod.def;
+  if (def.type === "default") {
+    if (path.length !== 1 || def.checks?.length)
+      fail(
+        table,
+        path,
+        "default",
+        "Defaults currently require a top-level field without custom checks",
+      );
+    const inner = compile(def.innerType, table, path, value, next, defaults);
+    let snapshot: unknown;
+    try {
+      if (!defaults.has(def)) defaults.set(def, def.defaultValue);
+      snapshot = serializable(defaults.get(def));
+      const parsed = safeParse(def.innerType, snapshot);
+      if (!parsed.success || JSON.stringify(serializable(parsed.data)) !== JSON.stringify(snapshot))
+        fail(table, path, "default", "Default must already be valid parsed output");
+    } catch (error) {
+      return fail(
+        table,
+        path,
+        "default",
+        error instanceof Error ? error.message : "Default getter failed",
+      );
+    }
+    return { ...inner, default: snapshot };
+  }
   const target = linkedTable(schema);
   if (target !== undefined) {
     const matches = `(IF type::is_record(${value}) THEN (record::tb(${value}) = ${JSON.stringify(target)} AND ((type::is_string(record::id(${value})) AND string::len(record::id(${value})) > 0) OR (type::is_int(record::id(${value})) AND record::id(${value}) >= -9007199254740991 AND record::id(${value}) <= 9007199254740991))) ELSE false END)`;
@@ -67,7 +96,7 @@ function compileInner(
       def.checks?.length
     )
       fail(table, path, "record", "Expected plain string keys and no custom record checks");
-    const inner = compile(def.valueType, table, [...path, "*"], "$this", next);
+    const inner = compile(def.valueType, table, [...path, "*"], "$this", next, defaults);
     const assertions = [`array::len(object::values(${value})[WHERE NOT (${inner.matches})]) = 0`];
     return {
       path,
@@ -81,7 +110,9 @@ function compileInner(
   if (def.type === "union") {
     if (def.checks?.length) fail(table, path, "union", "Custom union checks are not supported");
     if (!def.options.length) fail(table, path, "union", "Empty unions are not supported");
-    const branches = def.options.map((option) => compile(option, table, path, value, next));
+    const branches = def.options.map((option) =>
+      compile(option, table, path, value, next, defaults),
+    );
     if (branches.some((branch) => branch.dictionaryValue))
       fail(table, path, "union", "Dictionaries inside unions are not supported");
     const matches = `(${[...new Set(branches.map((branch) => branch.matches))].sort(compare).join(" OR ")})`;
@@ -113,6 +144,7 @@ function compileInner(
         [...path, key],
         `${value}[${JSON.stringify(key)}]`,
         next,
+        defaults,
       );
       properties.push(`${quoted}: ${child.type}`);
       assertions.push(...child.assertions);
@@ -129,7 +161,7 @@ function compileInner(
   }
   if (def.type === "array") {
     const item = "$this";
-    const inner = compile(def.element, table, [...path, "*"], item, next);
+    const inner = compile(def.element, table, [...path, "*"], item, next, defaults);
     const assertions = inner.assertions.length
       ? [`array::len(${value}[WHERE NOT (${inner.assertions.join(" AND ")})]) = 0`]
       : [];
@@ -199,7 +231,9 @@ function compileInner(
   }
   if (def.type === "optional" || def.type === "nullable") {
     if (def.checks?.length) fail(table, path, def.type, "Custom wrapper checks are not supported");
-    const inner = compile(def.innerType, table, path, value, next);
+    const inner = compile(def.innerType, table, path, value, next, defaults);
+    if (Object.hasOwn(inner, "default"))
+      fail(table, path, def.type, "Wrap the schema before applying a default");
     if (inner.dictionaryValue)
       fail(
         table,

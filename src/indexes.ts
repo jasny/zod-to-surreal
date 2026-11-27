@@ -34,7 +34,7 @@ export function compileIndexes(table: TableDefinition): IndexManifest[] {
       let schema: $ZodType = table.schema;
       for (const part of path) {
         let def = (schema as $ZodTypes)._zod.def;
-        while (def.type === "optional" || def.type === "nullable") {
+        while (def.type === "optional" || def.type === "nullable" || def.type === "default") {
           schema = def.innerType;
           def = (schema as $ZodTypes)._zod.def;
         }

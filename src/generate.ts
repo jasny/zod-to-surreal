@@ -31,6 +31,7 @@ export function generateSurrealSchema(definitions: readonly TableDefinition[]): 
   const tables: TableManifest[] = [];
   const groups = new Map<string, string[]>();
   const names = new Set<string>();
+  const defaults = new Map<object, unknown>();
 
   for (const table of definitions) {
     if (
@@ -76,10 +77,10 @@ export function generateSurrealSchema(definitions: readonly TableDefinition[]): 
         dictionaryValue,
         references,
         ...field
-      } = compile(def.shape[key] as $ZodType, table.name, [key]);
+      } = compile(def.shape[key] as $ZodType, table.name, [key], "$value", new Set(), defaults);
       fields.push({ ...field, ...(references.length ? { references } : {}) });
       statements.push(
-        `DEFINE FIELD ${field.path.map(identifier).join(".")} ON TABLE ${tableName} TYPE ${field.type}${field.assertions.length ? ` ASSERT ${field.assertions.join(" AND ")}` : ""};`,
+        `DEFINE FIELD ${field.path.map(identifier).join(".")} ON TABLE ${tableName} TYPE ${field.type}${Object.hasOwn(field, "default") ? ` DEFAULT ${JSON.stringify(field.default)}` : ""}${field.assertions.length ? ` ASSERT ${field.assertions.join(" AND ")}` : ""};`,
       );
       if (dictionaryValue) {
         fields.push(dictionaryValue);
