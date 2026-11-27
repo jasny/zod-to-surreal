@@ -31,11 +31,13 @@ export interface FieldManifest {
   readonly path: readonly string[];
   readonly type: string;
   readonly assertions: readonly string[];
+  readonly references?: readonly string[];
 }
 
 export interface TableManifest {
   readonly name: string;
   readonly fields: readonly FieldManifest[];
+  readonly references: readonly string[];
 }
 
 export interface GenerationResult {

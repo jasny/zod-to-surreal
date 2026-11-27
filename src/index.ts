@@ -1,4 +1,5 @@
 export { defineTable, generateSurrealSchema } from "./generate.js";
+export { recordLink } from "./links.js";
 export type {
   Diagnostic,
   FieldManifest,

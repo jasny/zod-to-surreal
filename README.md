@@ -68,6 +68,25 @@ Tables and fields are sorted so registration order does not change the output.
 Generation will produce text only. Applications own database connections and
 execution. The first release targets fresh databases, not automatic migrations.
 
+## Record links
+
+Use `recordLink("user")` for a `record<user>` field. Its Zod input and output are
+SDK `RecordId` objects with a nonempty string or safe integer ID. Plain strings,
+wrong tables, object IDs, and unsafe integers are rejected. The database owns the
+record's own `id`, so leave it out of the table schema.
+
+```ts
+import { RecordId } from "surrealdb";
+import { recordLink } from "zod-to-surreal";
+
+const author = recordLink("user");
+author.parse(new RecordId("user", "ada"));
+```
+
+Register every referenced table. Definitions are ordered by their dependencies;
+missing and cyclic references fail before SQL is returned. Links validate identity
+and table membership, not whether a target record currently exists.
+
 ## Development
 
 Use Node.js 24 (see `.node-version`) and npm. The tooling supports Node.js 22.12+,

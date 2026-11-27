@@ -28,7 +28,7 @@ function name(value: string, table: string, path: readonly string[]): string {
 
 export function generateSurrealSchema(definitions: readonly TableDefinition[]): GenerationResult {
   const tables: TableManifest[] = [];
-  const statements: string[] = [];
+  const groups = new Map<string, string[]>();
   const names = new Set<string>();
 
   for (const table of [...definitions].sort((a, b) => compare(a.name, b.name))) {
@@ -48,6 +48,7 @@ export function generateSurrealSchema(definitions: readonly TableDefinition[]): 
         "Expected an object with named fields and no catchall or custom checks",
       );
     }
+    const statements: string[] = [];
     const fields: FieldManifest[] = [];
     statements.push(`DEFINE TABLE ${tableName} SCHEMAFULL;`);
     for (const key of Object.keys(def.shape).sort(compare)) {
@@ -62,9 +63,10 @@ export function generateSurrealSchema(definitions: readonly TableDefinition[]): 
       const {
         matches: _matches,
         dictionaryValue,
+        references,
         ...field
       } = compile(def.shape[key] as $ZodType, table.name, [key]);
-      fields.push(field);
+      fields.push({ ...field, ...(references.length ? { references } : {}) });
       statements.push(
         `DEFINE FIELD ${field.path.map(identifier).join(".")} ON TABLE ${tableName} TYPE ${field.type}${field.assertions.length ? ` ASSERT ${field.assertions.join(" AND ")}` : ""};`,
       );
@@ -75,11 +77,41 @@ export function generateSurrealSchema(definitions: readonly TableDefinition[]): 
         );
       }
     }
-    tables.push({ name: table.name, fields });
+    tables.push({
+      name: table.name,
+      fields,
+      references: [...new Set(fields.flatMap((field) => field.references ?? []))].sort(compare),
+    });
+    groups.set(table.name, statements);
   }
+  const ordered: TableManifest[] = [];
+  const visited = new Set<string>();
+  const active = new Set<string>();
+  const byName = new Map(tables.map((table) => [table.name, table]));
+  function visit(table: TableManifest): void {
+    if (active.has(table.name)) fail(table.name, [], "record", "Cyclic table references");
+    if (visited.has(table.name)) return;
+    active.add(table.name);
+    for (const reference of table.references) {
+      const target = byName.get(reference);
+      if (!target)
+        fail(
+          table.name,
+          table.fields.find((field) => field.references?.includes(reference))?.path ?? [],
+          "record",
+          `Missing referenced table: ${reference}`,
+        );
+      visit(target);
+    }
+    active.delete(table.name);
+    visited.add(table.name);
+    ordered.push(table);
+  }
+  for (const table of tables) visit(table);
+  const statements = ordered.flatMap((table) => groups.get(table.name) ?? []);
   return {
     surql: statements.length ? `${statements.join("\n")}\n` : "",
-    manifest: { surrealdbMajor: 4, tables },
+    manifest: { surrealdbMajor: 4, tables: ordered },
     diagnostics: [],
   };
 }

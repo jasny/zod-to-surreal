@@ -1,4 +1,5 @@
 import type { $ZodCheckDef, $ZodType, $ZodTypes } from "zod/v4/core";
+import { linkedTable } from "./links.js";
 import { type FieldManifest, fail } from "./model.js";
 import { regexAssertion } from "./regex.js";
 import { compare, identifier } from "./sql.js";
@@ -6,6 +7,7 @@ import { compare, identifier } from "./sql.js";
 interface CompiledField extends FieldManifest {
   readonly matches: string;
   readonly dictionaryValue?: FieldManifest;
+  readonly references: readonly string[];
 }
 
 export function compile(
@@ -25,6 +27,7 @@ export function compile(
         : `type::is_number(${value})${field.type === "int" ? ` AND math::floor(${value}) = ${value}` : ""}`;
   return {
     ...field,
+    references: [...new Set(field.references ?? [])].sort(compare),
     matches:
       field.matches ??
       `(IF ${guard} THEN (${field.assertions.join(" AND ") || "true"}) ELSE false END)`,
@@ -41,6 +44,17 @@ function compileInner(
   if (ancestors.has(schema)) fail(table, path, "cycle", "Recursive schemas are not supported");
   const next = new Set(ancestors).add(schema);
   const def = (schema as $ZodTypes)._zod.def;
+  const target = linkedTable(schema);
+  if (target !== undefined) {
+    const matches = `(IF type::is_record(${value}) THEN (record::tb(${value}) = ${JSON.stringify(target)} AND ((type::is_string(record::id(${value})) AND string::len(record::id(${value})) > 0) OR (type::is_int(record::id(${value})) AND record::id(${value}) >= -9007199254740991 AND record::id(${value}) <= 9007199254740991))) ELSE false END)`;
+    return {
+      path,
+      type: `record<${identifier(target)}>`,
+      assertions: [matches],
+      matches,
+      references: [target],
+    };
+  }
   if (def.type === "record") {
     if (path.length !== 1)
       fail(table, path, "record", "Dictionaries currently require a top-level field");
@@ -61,6 +75,7 @@ function compileInner(
       assertions,
       matches: `(IF type::is_object(${value}) THEN (${assertions.join(" AND ")}) ELSE false END)`,
       dictionaryValue: { path: [...path, "*"], type: inner.type, assertions: [] },
+      references: inner.references,
     };
   }
   if (def.type === "union") {
@@ -75,6 +90,7 @@ function compileInner(
       type: [...new Set(branches.map((branch) => branch.type))].sort(compare).join(" | "),
       assertions: [matches],
       matches,
+      references: branches.flatMap((branch) => branch.references),
     };
   }
   if (def.type === "object") {
@@ -83,6 +99,7 @@ function compileInner(
     const properties: string[] = [];
     const assertions: string[] = [];
     const predicates: string[] = [];
+    const references: string[] = [];
     for (const key of Object.keys(def.shape).sort(compare)) {
       let quoted: string;
       try {
@@ -100,11 +117,13 @@ function compileInner(
       properties.push(`${quoted}: ${child.type}`);
       assertions.push(...child.assertions);
       predicates.push(child.matches);
+      references.push(...child.references);
     }
     return {
       path,
       type: `{ ${properties.join(", ")} }`,
       assertions,
+      references,
       matches: `(IF type::is_object(${value}) THEN (object::keys(${value}) ALLINSIDE ${JSON.stringify(Object.keys(def.shape).sort(compare))}${predicates.length ? ` AND ${predicates.join(" AND ")}` : ""}) ELSE false END)`,
     };
   }
@@ -142,6 +161,7 @@ function compileInner(
     return {
       path,
       type: `array<${inner.type}>`,
+      references: inner.references,
       matches: `(IF type::is_array(${value}) THEN (array::len(${value}[WHERE NOT (${inner.matches})]) = 0 AND (${assertions.join(" AND ") || "true"})) ELSE false END)`,
       assertions: [...new Set(assertions)].sort(compare),
     };
@@ -191,6 +211,7 @@ function compileInner(
     return {
       path,
       type: def.type === "optional" ? `none | ${inner.type}` : `${inner.type} | null`,
+      references: inner.references,
       matches: `(${value} = ${empty} OR ${inner.matches})`,
       assertions: inner.assertions.length
         ? [`(${value} = ${empty} OR (${inner.assertions.join(" AND ")}))`]
