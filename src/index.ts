@@ -1,2 +1,9 @@
-// Public schema generation APIs will be implemented here.
-export {};
+export { defineTable, generateSurrealSchema } from "./generate.js";
+export type {
+  Diagnostic,
+  FieldManifest,
+  GenerationResult,
+  TableDefinition,
+  TableManifest,
+} from "./model.js";
+export { SchemaGenerationError } from "./model.js";

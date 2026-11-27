@@ -1,0 +1,48 @@
+import type { $ZodObject } from "zod/v4/core";
+
+export interface TableDefinition {
+  readonly name: string;
+  readonly schema: $ZodObject;
+}
+
+export interface Diagnostic {
+  readonly severity: "error" | "warning";
+  readonly table: string;
+  readonly path: readonly string[];
+  readonly construct: string;
+  readonly reason: string;
+}
+
+export class SchemaGenerationError extends Error {
+  constructor(readonly diagnostics: readonly Diagnostic[]) {
+    super(
+      diagnostics
+        .map(
+          (d) =>
+            `${d.table}${d.path.length ? `.${d.path.join(".")}` : ""}: ${d.construct}: ${d.reason}`,
+        )
+        .join("\n"),
+    );
+    this.name = "SchemaGenerationError";
+  }
+}
+
+export interface FieldManifest {
+  readonly path: readonly string[];
+  readonly type: string;
+  readonly assertions: readonly string[];
+}
+
+export interface TableManifest {
+  readonly name: string;
+  readonly fields: readonly FieldManifest[];
+}
+
+export interface GenerationResult {
+  readonly surql: string;
+  readonly manifest: {
+    readonly surrealdbMajor: 4;
+    readonly tables: readonly TableManifest[];
+  };
+  readonly diagnostics: readonly Diagnostic[];
+}

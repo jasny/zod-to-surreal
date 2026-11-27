@@ -6,9 +6,27 @@ definitions from Zod schemas. The intended API and acceptance criteria live in
 
 ## Status
 
-This repository currently contains the package scaffold and a working embedded
-database test. Schema generation, record-link helpers, diagnostics, and manifests
-are not implemented yet. The package entry point intentionally exports no API.
+The generator currently supports multiple `z.object` / `z.strictObject` tables
+with plain string fields. Other types and all checks fail explicitly with a
+`SchemaGenerationError` containing the table, field path, construct, and reason.
+Errors never expose partial SQL. Record IDs belong to SurrealDB and must not
+appear in a table's Zod shape. Catchalls and custom object checks are rejected.
+
+```ts
+import { z } from "zod";
+import { defineTable, generateSurrealSchema } from "zod-to-surreal";
+
+const User = defineTable({ name: "user", schema: z.object({ name: z.string() }) });
+const result = generateSurrealSchema([User]);
+// result.surql: DEFINE TABLE user SCHEMAFULL; ...
+// result.manifest: normalized tables and fields, targeting SurrealDB 4
+// result.diagnostics: warnings (empty for this schema)
+```
+
+Parse input with the table's Zod schema before sending it to the SDK. `z.object`
+strips unknown input keys; `z.strictObject` rejects them. Generated definitions
+describe parsed output. Names are escaped using the SDK's identifier encoder.
+Tables and fields are sorted so registration order does not change the output.
 
 Generation will produce text only. Applications own database connections and
 execution. The first release targets fresh databases, not automatic migrations.
