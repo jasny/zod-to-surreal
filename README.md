@@ -36,6 +36,14 @@ Required top-level `z.record(z.string(), T)` fields use typed wildcard definitio
 assertions for every dictionary value. They never use `FLEXIBLE`. Nested
 dictionaries, optional/nullable dictionaries, constrained keys, and dictionaries inside union branches fail
 explicitly.
+
+Regex checks support ASCII literals, positive character classes, `\d`, `\w`,
+groups, alternation, anchors, and ordinary quantifiers. Flags must be empty or
+`u`; `u` additionally permits `.` and negated classes with Unicode code-point
+semantics. Lookarounds, backreferences, Unicode properties, `\s`, and other
+flags fail explicitly. Anchors remain strict at the end of a string.
+Email and UUID checks use Zod's own compatible patterns, including versioned
+UUIDs. They remain strings in the SDK, not native SurrealDB UUID objects.
 Other types and checks fail explicitly with a
 `SchemaGenerationError` containing the table, field path, construct, and reason.
 Errors never expose partial SQL. Record IDs belong to SurrealDB and must not

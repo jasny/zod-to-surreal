@@ -1,5 +1,6 @@
 import type { $ZodCheckDef, $ZodType, $ZodTypes } from "zod/v4/core";
 import { type FieldManifest, fail } from "./model.js";
+import { regexAssertion } from "./regex.js";
 import { compare, identifier } from "./sql.js";
 
 interface CompiledField extends FieldManifest {
@@ -231,11 +232,12 @@ function compileInner(
       assertions: [...new Set(assertions)].sort(compare),
     };
   }
-  if (def.type === "string" && !def.coerce && !("format" in def)) {
+  if (def.type === "string" && !def.coerce) {
     const assertions: string[] = [];
     const length = `string::len(${value})`;
-    for (const check of def.checks ?? []) {
-      const rule = check._zod.def;
+    const rules = (def.checks ?? []).map((check) => check._zod.def);
+    if ("format" in def) rules.push(def as unknown as $ZodCheckDef);
+    for (const rule of rules) {
       if (
         rule.check === "min_length" &&
         "minimum" in rule &&
@@ -257,6 +259,15 @@ function compileInner(
         Number(rule.length) >= 0
       ) {
         assertions.push(`${length} = ${rule.length}`);
+      } else if (
+        rule.check === "string_format" &&
+        "format" in rule &&
+        ["regex", "email", "uuid"].includes(String(rule.format)) &&
+        "pattern" in rule &&
+        rule.pattern instanceof RegExp &&
+        !rule.when
+      ) {
+        assertions.push(regexAssertion(rule.pattern, value, table, path));
       } else {
         fail(table, path, rule.check, "Unsupported string check");
       }

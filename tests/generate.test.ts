@@ -24,7 +24,7 @@ test.each([
   z.string().startsWith("a"),
   z.string().refine(() => true),
   z.coerce.string(),
-  z.email(),
+  z.url(),
   z.string().transform((s) => s),
 ])("rejects unsupported constructs with no partial SQL: %s", (schema) => {
   try {
