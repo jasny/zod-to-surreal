@@ -44,23 +44,33 @@ function compile(schema: $ZodType, table: string, path: readonly string[]): Fiel
     const integer = checks.some(
       (check) => check.check === "number_format" && "format" in check && check.format === "safeint",
     );
-    if (
-      checks.some(
-        (check) =>
-          check.check !== "number_format" || !("format" in check) || check.format !== "safeint",
-      )
-    )
-      fail(table, path, "number", "Unsupported numeric check");
-    if (integer)
-      return {
-        path,
-        type: "int",
-        assertions: ["$value >= -9007199254740991", "$value <= 9007199254740991"],
-      };
+    const assertions = integer
+      ? ["$value >= -9007199254740991", "$value <= 9007199254740991"]
+      : ["$value >= -1.7976931348623157e308f", "$value <= 1.7976931348623157e308f"];
+    for (const check of checks) {
+      if (check.when) fail(table, path, check.check, "Conditional checks are not supported");
+      if (check.check === "number_format" && "format" in check && check.format === "safeint")
+        continue;
+      if (
+        (check.check === "greater_than" || check.check === "less_than") &&
+        "value" in check &&
+        typeof check.value === "number" &&
+        Number.isFinite(check.value) &&
+        "inclusive" in check &&
+        typeof check.inclusive === "boolean"
+      ) {
+        const operator = check.check === "greater_than" ? ">" : "<";
+        assertions.push(
+          `$value ${operator}${check.inclusive ? "=" : ""} ${JSON.stringify(check.value)}`,
+        );
+      } else {
+        fail(table, path, check.check, "Unsupported numeric check");
+      }
+    }
     return {
       path,
-      type: "float",
-      assertions: ["$value >= -1.7976931348623157e308f", "$value <= 1.7976931348623157e308f"],
+      type: integer ? "int" : "float",
+      assertions: [...new Set(assertions)].sort(compare),
     };
   }
   if (def.checks?.length) fail(table, path, def.type, "Checks are not supported yet");
