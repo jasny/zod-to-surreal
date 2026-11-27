@@ -20,9 +20,23 @@ test("numbers preserve finite JavaScript doubles and reject nonfinite values", a
 });
 
 test("number coercion and unsupported formats fail", () => {
-  for (const schema of [z.coerce.number(), z.int(), z.float32(), z.number().multipleOf(2)]) {
+  for (const schema of [z.coerce.number(), z.float32(), z.number().multipleOf(2)]) {
     expect(() =>
       generateSurrealSchema([{ name: "sample", schema: z.object({ value: schema }) }]),
     ).toThrow();
+  }
+});
+
+test("integers stay integers and enforce JavaScript safe integer bounds", async () => {
+  for (const schema of [z.int(), z.number().int()]) {
+    await parity(
+      schema,
+      [0, -1, Number.MAX_SAFE_INTEGER, Number.MIN_SAFE_INTEGER],
+      [0.5, Number.MAX_SAFE_INTEGER + 1, Number.MIN_SAFE_INTEGER - 1, NaN, Infinity],
+    );
+    expect(
+      generateSurrealSchema([{ name: "sample", schema: z.object({ value: schema }) }]).manifest
+        .tables[0]?.fields[0]?.type,
+    ).toBe("int");
   }
 });

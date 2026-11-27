@@ -9,6 +9,8 @@ definitions from Zod schemas. The intended API and acceptance criteria live in
 The generator currently supports multiple `z.object` / `z.strictObject` tables
 with plain strings, booleans, and finite numbers (`string`, `bool`, `float`).
 Numbers use IEEE-754 doubles, with assertions rejecting infinities and NaN.
+`z.int()` and `z.number().int()` generate `int` fields bounded to JavaScript's
+safe integer range, from -9007199254740991 to 9007199254740991.
 Other types and checks fail explicitly with a
 `SchemaGenerationError` containing the table, field path, construct, and reason.
 Errors never expose partial SQL. Record IDs belong to SurrealDB and must not

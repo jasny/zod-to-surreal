@@ -1,4 +1,4 @@
-import type { $ZodType, $ZodTypes } from "zod/v4/core";
+import type { $ZodCheckDef, $ZodType, $ZodTypes } from "zod/v4/core";
 import {
   type FieldManifest,
   type GenerationResult,
@@ -38,8 +38,25 @@ function name(value: string, table: string, path: readonly string[]): string {
 
 function compile(schema: $ZodType, table: string, path: readonly string[]): FieldManifest {
   const def = (schema as $ZodTypes)._zod.def;
-  if (def.type === "number" && !def.coerce && !("check" in def)) {
-    if (def.checks?.length) fail(table, path, "number", "Checks are not supported yet");
+  if (def.type === "number" && !def.coerce) {
+    const checks = [...(def.checks?.map((check) => check._zod.def) ?? [])];
+    if ("check" in def) checks.push(def as $ZodCheckDef);
+    const integer = checks.some(
+      (check) => check.check === "number_format" && "format" in check && check.format === "safeint",
+    );
+    if (
+      checks.some(
+        (check) =>
+          check.check !== "number_format" || !("format" in check) || check.format !== "safeint",
+      )
+    )
+      fail(table, path, "number", "Unsupported numeric check");
+    if (integer)
+      return {
+        path,
+        type: "int",
+        assertions: ["$value >= -9007199254740991", "$value <= 9007199254740991"],
+      };
     return {
       path,
       type: "float",
