@@ -25,6 +25,10 @@ unpaired surrogates are rejected.
 Arrays produce `array<T>` types, including nested arrays. Element assertions and
 array `min`, `max`, and `length` checks are enforced by the database. Array error
 paths use `*` for an element, for example `tags.*`.
+Nested objects use exact object literal types, including objects inside arrays.
+The database rejects undeclared nested properties and enforces each nested rule.
+Optional parents and nullable parents guard their children's assertions.
+Recursive objects and catchalls fail with a field path.
 Other types and checks fail explicitly with a
 `SchemaGenerationError` containing the table, field path, construct, and reason.
 Errors never expose partial SQL. Record IDs belong to SurrealDB and must not

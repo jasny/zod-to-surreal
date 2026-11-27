@@ -1,6 +1,6 @@
 import type { $ZodCheckDef, $ZodType, $ZodTypes } from "zod/v4/core";
 import { type FieldManifest, fail } from "./model.js";
-import { compare } from "./sql.js";
+import { compare, identifier } from "./sql.js";
 
 export function compile(
   schema: $ZodType,
@@ -12,6 +12,30 @@ export function compile(
   if (ancestors.has(schema)) fail(table, path, "cycle", "Recursive schemas are not supported");
   const next = new Set(ancestors).add(schema);
   const def = (schema as $ZodTypes)._zod.def;
+  if (def.type === "object") {
+    if (def.checks?.length || (def.catchall && def.catchall._zod.def.type !== "never"))
+      fail(table, path, "object", "Expected named properties without catchalls or custom checks");
+    const properties: string[] = [];
+    const assertions: string[] = [];
+    for (const key of Object.keys(def.shape).sort(compare)) {
+      let quoted: string;
+      try {
+        quoted = identifier(key);
+      } catch {
+        return fail(table, [...path, key], "identifier", "Invalid nested property name");
+      }
+      const child = compile(
+        def.shape[key] as $ZodType,
+        table,
+        [...path, key],
+        `${value}[${JSON.stringify(key)}]`,
+        next,
+      );
+      properties.push(`${quoted}: ${child.type}`);
+      assertions.push(...child.assertions);
+    }
+    return { path, type: `{ ${properties.join(", ")} }`, assertions };
+  }
   if (def.type === "array") {
     const item = "$this";
     const inner = compile(def.element, table, [...path, "*"], item, next);
