@@ -73,6 +73,24 @@ test("date restrictions reject ambiguous or lossy schemas and extra checks", () 
   expect(compile(z.string().datetime({ precision: 3 })).surql).toContain("TYPE datetime");
 });
 
+test("redundant date bounds normalize to the effective supported range", async () => {
+  const compile = (value: z.ZodType) =>
+    generateSurrealSchema([{ name: "sample", schema: z.object({ value }) }]);
+  const redundant = surrealDate()
+    .min(new Date(-8_640_000_000_000_000))
+    .max(new Date(8_640_000_000_000_000));
+  const result = compile(redundant);
+  expect(result).toEqual(compile(surrealDate()));
+  await withDatabase(result.surql, async (db) => {
+    await db
+      .create(new RecordId("sample", "one"))
+      .content({ value: new DateTime("2024-01-01T00:00:00Z") });
+  });
+  expect(() =>
+    compile(surrealDate().min(new Date("2030-01-01")).max(new Date("2020-01-01"))),
+  ).toThrow();
+});
+
 test("wire conversion handles nested optional objects, dates, strings and unions", () => {
   const table = defineTable({
     name: "sample",

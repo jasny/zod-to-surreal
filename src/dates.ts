@@ -49,21 +49,22 @@ export function compileDate(
         ("when" in rule && rule.when)
       )
         fail(table, path, "date", "Unsupported date check");
+      const inclusive = "inclusive" in rule && rule.inclusive === true;
       const bound = rule.value.valueOf();
-      if (rule.check === "greater_than") minimum = Math.max(minimum, bound);
-      else maximum = Math.min(maximum, bound);
-      const operator = rule.check === "greater_than" ? ">" : "<";
-      assertions.push(
-        `${value} ${operator}${"inclusive" in rule && rule.inclusive ? "=" : ""} d${JSON.stringify(rule.value.toISOString())}`,
-      );
+      if (rule.check === "greater_than") minimum = Math.max(minimum, bound + (inclusive ? 0 : 1));
+      else maximum = Math.min(maximum, bound - (inclusive ? 0 : 1));
     }
-    if (minimum < Date.parse(MIN_DATE) || maximum > Date.parse(MAX_DATE))
+    if (minimum < Date.parse(MIN_DATE) || maximum > Date.parse(MAX_DATE) || minimum > maximum)
       fail(
         table,
         path,
         "date",
         "Bound Date schemas to UTC years 0000 through 9999, or use surrealDate()",
       );
+    assertions.push(
+      `${value} >= d${JSON.stringify(new Date(minimum).toISOString())}`,
+      `${value} <= d${JSON.stringify(new Date(maximum).toISOString())}`,
+    );
   } else {
     const rules = (def.checks ?? []).map((check) => check._zod.def);
     const rule = "format" in def ? def : rules[0];

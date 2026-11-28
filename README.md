@@ -113,6 +113,7 @@ Only top-level defaults are supported. Apply optional/nullable wrappers before
 Use `surrealDate()` for JavaScript dates bounded to UTC years 0000 through 9999,
 or declare equivalent `z.date().min(...).max(...)` bounds. Unbounded dates are
 rejected because the SDK cannot represent the entire JavaScript Date range.
+Repeated date bounds normalize to their effective range; empty ranges fail.
 ISO datetime strings require explicit precision from 0 through 9, UTC (`Z`),
 and no extra string checks. Unspecified precision, offsets, and local times fail
 because they cannot be mapped losslessly under this contract.
