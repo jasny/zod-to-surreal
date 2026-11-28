@@ -4,6 +4,7 @@ import { generateSurrealSchema, SchemaGenerationError } from "../src/index.js";
 import { parity } from "./database.js";
 
 test.each([
+  { schema: z.array(z.string().optional()), valid: [[undefined, "a"]], invalid: [[null]] },
   { schema: z.array(z.string()), valid: [[], ["a", "b"]], invalid: ["a", [1], [null]] },
   {
     schema: z.array(z.number().min(2)).min(1).max(2),

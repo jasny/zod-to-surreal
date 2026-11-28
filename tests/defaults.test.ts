@@ -68,3 +68,38 @@ test("large numeric defaults stay JavaScript numbers after a database round-trip
     expect(await db.select(id)).toEqual({ id, value: 1e20 });
   });
 });
+
+test("object, dictionary, nullable, and array defaults are safely serialized", async () => {
+  const schema = z.object({
+    object: z
+      .object({ text: z.string(), score: z.number() })
+      .default({ text: '"; DROP TABLE sample; --\\\n', score: 1e20 }),
+    dictionary: z.record(z.string(), z.string()).default({ "a.b": "value" }),
+    nullable: z.string().nullable().default(null),
+    array: z.array(z.number()).default([1e20, 0.5]),
+  });
+  const result = generateSurrealSchema([{ name: "sample", schema }]);
+  await withDatabase(result.surql, async (db) => {
+    const id = new RecordId("sample", "one");
+    await db.create(id).content({});
+    expect(await db.select(id)).toEqual({ id, ...schema.parse({}) });
+  });
+});
+
+test("callback results with accessors or foreign prototypes fail without reading accessors", () => {
+  const accessor = vi.fn(() => "unexpected");
+  const value = Object.defineProperty({}, "name", { enumerable: true, get: accessor });
+  const compile = (fallback: () => { name: string }) =>
+    generateSurrealSchema([
+      {
+        name: "sample",
+        schema: z.object({ value: z.object({ name: z.string() }).default(fallback) }),
+      },
+    ]);
+  expect(() => compile(() => value as { name: string })).toThrow("accessors");
+  expect(accessor).not.toHaveBeenCalled();
+  class Foreign {
+    name = "Ada";
+  }
+  expect(() => compile(() => new Foreign())).toThrow("plain JSON object");
+});

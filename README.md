@@ -95,6 +95,7 @@ empty indexes, and unknown metadata options fail before SQL is returned.
 `z.string().min(2).default("Ada")` generates a database `DEFAULT`. Each default
 getter is read once per generation, including callback defaults. A callback's
 result is frozen into that generation's SQL, not evaluated by the database.
+Object, dictionary, nullable, and array defaults are supported at the top level.
 It may produce different SQL on the next generation; use static values for
 reproducible schemas. Zod still evaluates its own defaults when parsing input.
 
