@@ -41,6 +41,23 @@ Unsupported schemas throw `SchemaGenerationError` with a `diagnostics` array.
 Each entry contains `severity`, `table`, `path`, `construct`, and `reason`.
 Errors never expose partial SQL. Array paths use `*`, for example `tags.*`.
 
+## Inspect an existing schema
+
+```ts
+import { SCHEMA_INFO_QUERY } from "zod-to-surreal";
+
+const [current] = await db.query(SCHEMA_INFO_QUERY);
+```
+
+Run this on a connected SDK client with the intended namespace and database
+selected. One query returns `current.database` with database metadata and
+`current.tables` with each table's name and `definition`, including fields,
+assertions, defaults, and indexes. It reads schema metadata only.
+
+The query uses SurrealDB 4's `INFO ... STRUCTURE` format, tested on 4.0.1. That
+format is internal and may change between versions. The snapshot is intended for
+future migration planning; the generator currently supports fresh schemas.
+
 ## Support
 
 | Zod construct                              | Mapping                                           |
