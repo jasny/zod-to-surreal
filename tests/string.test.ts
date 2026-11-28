@@ -36,3 +36,14 @@ test("string rules are deterministic and unsupported mutations fail", () => {
     expect(() => compile(schema)).toThrow("Unsupported string check");
   }
 });
+
+test("custom conditions on built-in checks are rejected rather than translated unconditionally", () => {
+  const rule = z.minLength(2);
+  rule._zod.def.when = () => false;
+  for (const value of [z.string().check(rule), z.array(z.string()).check(rule)]) {
+    expect(value.safeParse(value.type === "string" ? "a" : []).success).toBe(true);
+    expect(() => generateSurrealSchema([{ name: "sample", schema: z.object({ value }) }])).toThrow(
+      "Custom conditional",
+    );
+  }
+});

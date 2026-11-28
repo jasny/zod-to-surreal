@@ -54,4 +54,12 @@ test("invalid table metadata does not silently lose options", () => {
   expect(() =>
     generateSurrealSchema([{ name: "user", schema, ignored: true } as unknown as TableDefinition]),
   ).toThrow("Expected name");
+  for (const value of [null, {}, { name: "user", schema: { _zod: {} } }]) {
+    expect(() => generateSurrealSchema([value as unknown as TableDefinition])).toThrow(
+      "Expected name",
+    );
+  }
+  expect(() => generateSurrealSchema({} as unknown as TableDefinition[])).toThrow(
+    "Expected an array",
+  );
 });

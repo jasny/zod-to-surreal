@@ -24,6 +24,7 @@ definitions from Zod schemas. The intended API and acceptance criteria live in
 
 Other constructs fail with `SchemaGenerationError`: table, field path, construct,
 and reason. Errors never expose partial SQL. Unsupported constructs include
+custom conditions attached to built-in checks,
 custom refinements, transforms, coercion, catchalls, recursive schemas, maps,
 sets, functions, and symbols. Nested or optional/nullable dictionaries, constrained
 dictionary keys, and dictionaries inside unions also fail explicitly.

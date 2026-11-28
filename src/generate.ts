@@ -32,12 +32,15 @@ export function generateSurrealSchema(definitions: readonly TableDefinition[]): 
   const groups = new Map<string, string[]>();
   const names = new Set<string>();
   const defaults = new Map<object, unknown>();
+  if (!Array.isArray(definitions))
+    fail("<metadata>", [], "table", "Expected an array of table definitions");
 
   for (const table of definitions) {
     if (
       !table ||
       typeof table.name !== "string" ||
-      !table.schema?._zod ||
+      !table.schema?._zod?.def ||
+      typeof table.schema._zod.def.type !== "string" ||
       Object.keys(table).some((key) => !["name", "schema", "indexes"].includes(key))
     )
       fail("<metadata>", [], "table", "Expected name, Zod object schema, and optional indexes");

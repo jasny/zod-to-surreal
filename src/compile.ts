@@ -1,10 +1,19 @@
-import { type $ZodCheckDef, type $ZodType, type $ZodTypes, safeParse, util } from "zod/v4/core";
+import {
+  type $ZodCheckDef,
+  $ZodCheckMinLength,
+  type $ZodType,
+  type $ZodTypes,
+  safeParse,
+  util,
+} from "zod/v4/core";
 import { compileDate } from "./dates.js";
 import { serializable } from "./defaults.js";
 import { linkedTable } from "./links.js";
 import { type FieldManifest, fail, type ReferenceManifest } from "./model.js";
 import { regexAssertion } from "./regex.js";
 import { compare, identifier, literal } from "./sql.js";
+
+const lengthWhen = new $ZodCheckMinLength({ check: "min_length", minimum: 0 })._zod.def.when;
 
 interface CompiledField extends FieldManifest {
   readonly matches: string;
@@ -177,6 +186,8 @@ function compileInner(
       : [];
     for (const check of def.checks ?? []) {
       const rule = check._zod.def;
+      if (rule.when && rule.when !== lengthWhen)
+        fail(table, path, rule.check, "Custom conditional length checks are not supported");
       if (
         rule.check === "min_length" &&
         "minimum" in rule &&
@@ -303,6 +314,8 @@ function compileInner(
     const rules = (def.checks ?? []).map((check) => check._zod.def);
     if ("format" in def) rules.push(def as unknown as $ZodCheckDef);
     for (const rule of rules) {
+      if (rule.when && rule.when !== lengthWhen)
+        fail(table, path, rule.check, "Custom conditional string checks are not supported");
       if (
         rule.check === "min_length" &&
         "minimum" in rule &&
