@@ -4,6 +4,7 @@ export { recordLink } from "./links.js";
 export type {
   Diagnostic,
   FieldManifest,
+  GenerationOptions,
   GenerationResult,
   IndexDefinition,
   IndexManifest,

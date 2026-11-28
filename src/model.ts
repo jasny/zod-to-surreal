@@ -69,6 +69,10 @@ export interface GenerationResult {
   readonly diagnostics: readonly Diagnostic[];
 }
 
+export interface GenerationOptions {
+  readonly current?: unknown;
+}
+
 export function fail(
   table: string,
   path: readonly string[],

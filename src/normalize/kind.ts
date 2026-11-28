@@ -1,6 +1,14 @@
 import { compare } from "../sql.js";
 import { type Node, numberNode, Tokens } from "./tokens.js";
 
+export function unionNodes(nodes: readonly Node[]): Node {
+  const flat = nodes.flatMap((node): readonly Node[] =>
+    Array.isArray(node) && node[0] === "union" ? node.slice(1) : [node],
+  );
+  const unique = [...new Map(flat.map((node) => [JSON.stringify(node), node])).values()];
+  return unique.length === 1 ? (unique[0] as Node) : ["union", ...unique];
+}
+
 export function readKind(tokens: Tokens): Node {
   const options: Node[] = [];
   do {
@@ -46,7 +54,7 @@ export function readKind(tokens: Tokens): Node {
       options.push(["record", table.value]);
     } else throw new Error("Unsupported schema kind");
   } while (tokens.accept("|"));
-  return options.length === 1 ? (options[0] as Node) : ["union", ...options];
+  return unionNodes(options);
 }
 
 export function normalizeKind(source: string): string {

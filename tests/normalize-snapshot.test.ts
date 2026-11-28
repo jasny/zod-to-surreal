@@ -19,6 +19,15 @@ test("all supported generated field shapes normalize identically after engine ro
     "display.name": z.string().min(2).max(9),
     "tick`slash\\😀": z.literal('"\n\u0000😀'),
     flags: z.boolean(),
+    unionArrays: z.union([z.array(z.literal("a")), z.array(z.number().min(1))]),
+    unionObjectsArrays: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("a"), items: z.array(z.string()) }),
+      z.object({ kind: z.literal("b"), items: z.array(z.number()) }),
+    ]),
+    optionalArray: z.array(z.string()).optional(),
+    repeatedNullable: z.string().nullable().nullish(),
+    objectArray: z.object({ items: z.array(z.number()) }),
+
     number: z.number().positive().max(1e20),
     integer: z.int().min(0),
     literal: z.literal([1e20, "a", true, null]),
@@ -38,10 +47,15 @@ test("all supported generated field shapes normalize identically after engine ro
     email: z.email(),
     uuid: z.uuid(),
   };
-  const result = generateSurrealSchema([
-    defineTable({ name: "sample", schema: z.object(fields) }),
+  const definitions = [
+    defineTable({
+      name: "sample",
+      schema: z.object(fields),
+      indexes: [{ name: "unusual;index", fields: ["display.name", ["nested", "name"]] }],
+    }),
     defineTable({ name: targetName, schema: z.object({}) }),
-  ]);
+  ];
+  const result = generateSurrealSchema(definitions);
   await withDatabase(result.surql, async (db) => {
     const [current] =
       await db.query<
@@ -56,6 +70,21 @@ test("all supported generated field shapes normalize identically after engine ro
           },
         ]
       >(SCHEMA_INFO_QUERY);
+    expect(generateSurrealSchema(definitions, { current })).toMatchObject({
+      surql: "",
+      diagnostics: [],
+    });
+    const reordered = {
+      ...current,
+      tables: [...current.tables].reverse().map((table) => ({
+        ...table,
+        definition: { ...table.definition, fields: [...table.definition.fields].reverse() },
+      })),
+    };
+    expect(generateSurrealSchema(definitions, { current: reordered })).toMatchObject({
+      surql: "",
+      diagnostics: [],
+    });
     const actual = current.tables.find((table) => table.name === "sample");
     const desired = result.manifest.tables.find((table) => table.name === "sample");
     expect(actual?.definition.fields.length ?? 0).toBeGreaterThanOrEqual(

@@ -1,9 +1,11 @@
 import type { $ZodType } from "zod/v4/core";
 import { compile } from "./compile.js";
 import { compileIndexes } from "./indexes.js";
+import { migrate } from "./migrate.js";
 import {
   type FieldManifest,
   fail,
+  type GenerationOptions,
   type GenerationResult,
   type TableDefinition,
   type TableManifest,
@@ -28,7 +30,22 @@ function name(value: string, table: string, path: readonly string[]): string {
   }
 }
 
-export function generateSurrealSchema(definitions: readonly TableDefinition[]): GenerationResult {
+export function generateSurrealSchema(
+  definitions: readonly TableDefinition[],
+  options: GenerationOptions = {},
+): GenerationResult {
+  if (
+    options === null ||
+    typeof options !== "object" ||
+    Array.isArray(options) ||
+    Object.keys(options).some((key) => key !== "current")
+  )
+    fail(
+      "<options>",
+      [],
+      "options",
+      "Expected an options object with an optional current snapshot",
+    );
   const tables: TableManifest[] = [];
   const groups = new Map<string, string[]>();
   const names = new Set<string>();
@@ -132,9 +149,12 @@ export function generateSurrealSchema(definitions: readonly TableDefinition[]): 
   }
   for (const table of tables) visit(table);
   const statements = ordered.flatMap((table) => groups.get(table.name) ?? []);
+  const plan = Object.hasOwn(options, "current")
+    ? migrate(ordered, groups, options.current)
+    : { surql: statements.length ? `${statements.join("\n")}\n` : "", diagnostics: [] };
   return {
-    surql: statements.length ? `${statements.join("\n")}\n` : "",
+    surql: plan.surql,
     manifest: { surrealdbMajor: 4, tables: ordered },
-    diagnostics: [],
+    diagnostics: plan.diagnostics,
   };
 }
