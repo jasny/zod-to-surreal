@@ -20,6 +20,18 @@ const result = generateSurrealSchema([User]);
 // result.diagnostics: structured diagnostics
 ```
 
+`generateSurrealSchema()` only generates SQL; it does not create anything in the
+database. Execute the SQL explicitly with an SDK client that is already connected
+and has selected the intended namespace and database:
+
+```ts
+const { surql } = generateSurrealSchema([User]);
+await db.query(surql);
+```
+
+This separation lets you inspect, save, or version the SQL before applying it.
+The generated definitions target a fresh database, not migrations of existing data.
+
 Parse input with Zod before sending it to the SDK. `z.object` strips unknown keys;
 `z.strictObject` rejects them. Generated rules describe parsed output. SurrealDB
 rejects undeclared fields. Tables, fields, indexes, and union branches have stable
