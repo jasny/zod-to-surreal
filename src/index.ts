@@ -7,6 +7,7 @@ export type {
   GenerationResult,
   IndexDefinition,
   IndexManifest,
+  ReferenceManifest,
   TableDefinition,
   TableManifest,
 } from "./model.js";

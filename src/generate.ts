@@ -99,7 +99,11 @@ export function generateSurrealSchema(definitions: readonly TableDefinition[]): 
       name: table.name,
       fields,
       indexes,
-      references: [...new Set(fields.flatMap((field) => field.references ?? []))].sort(compare),
+      references: [
+        ...new Set(
+          fields.flatMap((field) => field.references ?? []).map((reference) => reference.table),
+        ),
+      ].sort(compare),
     });
     groups.set(table.name, statements);
   }
@@ -116,7 +120,9 @@ export function generateSurrealSchema(definitions: readonly TableDefinition[]): 
       if (!target)
         fail(
           table.name,
-          table.fields.find((field) => field.references?.includes(reference))?.path ?? [],
+          table.fields
+            .flatMap((field) => field.references ?? [])
+            .find((entry) => entry.table === reference)?.path ?? [],
           "record",
           `Missing referenced table: ${reference}`,
         );

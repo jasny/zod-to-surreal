@@ -2,14 +2,14 @@ import { type $ZodCheckDef, type $ZodType, type $ZodTypes, safeParse, util } fro
 import { compileDate } from "./dates.js";
 import { serializable } from "./defaults.js";
 import { linkedTable } from "./links.js";
-import { type FieldManifest, fail } from "./model.js";
+import { type FieldManifest, fail, type ReferenceManifest } from "./model.js";
 import { regexAssertion } from "./regex.js";
 import { compare, identifier, literal } from "./sql.js";
 
 interface CompiledField extends FieldManifest {
   readonly matches: string;
   readonly dictionaryValue?: FieldManifest;
-  readonly references: readonly string[];
+  readonly references: readonly ReferenceManifest[];
 }
 
 export function compile(
@@ -30,7 +30,14 @@ export function compile(
         : `type::is_number(${value})${field.type === "int" ? ` AND math::floor(${value}) = ${value}` : ""}`;
   return {
     ...field,
-    references: [...new Set(field.references ?? [])].sort(compare),
+    references: [
+      ...new Map(
+        (field.references ?? []).map((reference) => [JSON.stringify(reference), reference]),
+      ).values(),
+    ].sort(
+      (a, b) =>
+        compare(a.table, b.table) || compare(JSON.stringify(a.path), JSON.stringify(b.path)),
+    ),
     matches:
       field.matches ??
       `(IF ${guard} THEN (${field.assertions.join(" AND ") || "true"}) ELSE false END)`,
@@ -84,7 +91,7 @@ function compileInner(
       type: `record<${identifier(target)}>`,
       assertions: [matches],
       matches,
-      references: [target],
+      references: [{ table: target, path }],
     };
   }
   if (def.type === "record") {
@@ -133,7 +140,7 @@ function compileInner(
     const properties: string[] = [];
     const assertions: string[] = [];
     const predicates: string[] = [];
-    const references: string[] = [];
+    const references: ReferenceManifest[] = [];
     for (const key of Object.keys(def.shape).sort(compare)) {
       let quoted: string;
       try {

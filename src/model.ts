@@ -44,8 +44,13 @@ export interface FieldManifest {
   readonly path: readonly string[];
   readonly type: string;
   readonly assertions: readonly string[];
-  readonly references?: readonly string[];
+  readonly references?: readonly ReferenceManifest[];
   readonly default?: unknown;
+}
+
+export interface ReferenceManifest {
+  readonly table: string;
+  readonly path: readonly string[];
 }
 
 export interface TableManifest {

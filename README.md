@@ -74,6 +74,8 @@ author.parse(new RecordId("user", "ada"));
 Register every referenced table. Definitions are ordered by their dependencies;
 missing and cyclic references fail before SQL is returned. Links validate identity
 and table membership, not whether a target record currently exists.
+The manifest records each link's target table and full source path, including
+array wildcards. Missing-table diagnostics use that exact path.
 
 ## Indexes
 
