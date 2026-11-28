@@ -8,7 +8,8 @@ import {
   type TableDefinition,
   type TableManifest,
 } from "./model.js";
-import { compare, identifier, literal } from "./sql.js";
+import { renderField, renderIndex } from "./render.js";
+import { compare, identifier } from "./sql.js";
 
 export function defineTable<const T extends TableDefinition>(definition: T): T {
   return definition;
@@ -82,21 +83,15 @@ export function generateSurrealSchema(definitions: readonly TableDefinition[]): 
         ...field
       } = compile(def.shape[key] as $ZodType, table.name, [key], "$value", new Set(), defaults);
       fields.push({ ...field, ...(references.length ? { references } : {}) });
-      statements.push(
-        `DEFINE FIELD ${field.path.map(identifier).join(".")} ON TABLE ${tableName} TYPE ${field.type}${Object.hasOwn(field, "default") ? ` DEFAULT ${literal(field.default)}` : ""}${field.assertions.length ? ` ASSERT ${field.assertions.join(" AND ")}` : ""};`,
-      );
+      statements.push(renderField(table.name, field));
       if (dictionaryValue) {
         fields.push(dictionaryValue);
-        statements.push(
-          `DEFINE FIELD ${field.path.map(identifier).join(".")}.* ON TABLE ${tableName} TYPE ${dictionaryValue.type};`,
-        );
+        statements.push(renderField(table.name, dictionaryValue));
       }
     }
     const indexes = compileIndexes(table);
     for (const index of indexes) {
-      statements.push(
-        `DEFINE INDEX ${identifier(index.name)} ON TABLE ${tableName} FIELDS ${index.fields.map((path) => path.map(identifier).join(".")).join(", ")}${index.unique ? " UNIQUE" : ""};`,
-      );
+      statements.push(renderIndex(table.name, index));
     }
     tables.push({
       name: table.name,

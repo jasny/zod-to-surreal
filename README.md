@@ -53,6 +53,8 @@ Run this on a connected SDK client with the intended namespace and database
 selected. One query returns `current.database` with database metadata and
 `current.tables` with each table's name and `definition`, including fields,
 assertions, defaults, and indexes. It reads schema metadata only.
+Type and expression strings use the database's canonical formatting, which can
+differ from generated SQL in quoting, whitespace, parentheses, and float notation.
 
 The query uses SurrealDB 4's `INFO ... STRUCTURE` format, tested on 4.0.1. That
 format is internal and may change between versions. The snapshot is intended for
