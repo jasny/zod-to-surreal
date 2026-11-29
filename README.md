@@ -242,5 +242,5 @@ are development dependencies only. See the SDK's
 The package provides ESM, TypeScript declarations, and source maps. `npm pack`
 runs all checks. There is no CommonJS build. Migration SQL supports additions and
 proven field widenings and is executed by the caller.
-Publication and licensing remain undecided; the package is `UNLICENSED`.
+Licensed under the [MIT License](./LICENSE). The package has not been published yet.
 See [SPEC.md](./SPEC.md) for the full contract.
