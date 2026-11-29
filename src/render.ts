@@ -7,8 +7,8 @@ export function fieldPath(field: FieldManifest): string {
     .join(".");
 }
 
-export function renderField(table: string, field: FieldManifest): string {
-  return `DEFINE FIELD ${fieldPath(field)} ON TABLE ${identifier(table)} TYPE ${field.type}${Object.hasOwn(field, "default") ? ` DEFAULT ${literal(field.default)}` : ""}${field.assertions.length ? ` ASSERT ${field.assertions.join(" AND ")}` : ""};`;
+export function renderField(table: string, field: FieldManifest, overwrite = false): string {
+  return `DEFINE FIELD ${overwrite ? "OVERWRITE " : ""}${fieldPath(field)} ON TABLE ${identifier(table)} TYPE ${field.type}${Object.hasOwn(field, "default") ? ` DEFAULT ${literal(field.default)}` : ""}${field.assertions.length ? ` ASSERT ${field.assertions.join(" AND ")}` : ""};`;
 }
 
 export function renderIndex(table: string, index: IndexManifest): string {

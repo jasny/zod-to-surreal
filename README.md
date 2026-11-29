@@ -1,6 +1,6 @@
 # zod-to-surreal
 
-Generate SurrealDB 4 schema definitions and additive migration SQL from Zod 4
+Generate SurrealDB 4 schema definitions and conservative migration SQL from Zod 4
 schemas. The library returns text and a manifest; it never executes queries.
 
 ## Usage
@@ -58,8 +58,12 @@ it may change between versions. Invalid, incomplete, or incompatible snapshots
 fail explicitly and are never treated as an empty database.
 
 - New tables, optional fields, and ordinary/unique indexes are supported.
-- Existing field types, assertions, and defaults must remain unchanged. Even
-  compatible type changes require a manual migration in this release.
+- Proven field widenings are supported: optional/nullable/nullish wrappers, enum
+  expansion, additional scalar union alternatives, and enum expansion in arrays.
+  Existing alternatives and their numeric storage representation must be preserved.
+- Numeric/date bounds and string/array length bounds may be relaxed, and constraints
+  may be removed when the old assertions prove the new ones. Checks are based on
+  the old definition, without reading records. Defaults must stay unchanged.
 - New required fields on existing tables require a manual backfill, even if the
   table happens to be empty or the field has a default. Inspection reads metadata,
   not records. `DEFAULT` applies to new records, not existing ones.
@@ -70,6 +74,19 @@ fail explicitly and are never treated as an empty database.
   transaction rolls back the schema additions when that happens.
 - Schemaless tables, custom permissions, events, computed fields, and other
   manually managed definitions are outside the supported migration contract.
+
+For example, `z.string().min(1)` can become `.min(1).optional()`,
+`z.enum(["a", "b"])` can become `z.enum(["a", "b", "c"])`, and `z.int()` can
+become `z.union([z.int(), z.string()])`. Accepted changes emit `DEFINE FIELD
+OVERWRITE`, preserve existing values and indexes, and need no row transformation.
+
+Narrowing, changed defaults, object-shape changes, replacement regex patterns,
+and changes that cannot be proved safe require a manual migration. `int` to
+`float` is also manual, including union changes that would convert existing
+integers to floats. Some logical widenings, such as enum-to-string replacement,
+are not accepted without a row migration by the pinned engine and remain manual.
+This is a conservative checker for generated definitions, not a general theorem
+prover for arbitrary SurrealQL assertions.
 
 Comparisons normalize engine formatting without discarding expression precedence
 or literal values. An unchanged schema produces no statements, including when
@@ -223,7 +240,7 @@ are development dependencies only. See the SDK's
 [embedded-engine documentation](https://surrealdb.com/docs/reference/javascript/concepts/embedded-engines).
 
 The package provides ESM, TypeScript declarations, and source maps. `npm pack`
-runs all checks. There is no CommonJS build. Migration SQL is additive and is
-executed by the caller.
+runs all checks. There is no CommonJS build. Migration SQL supports additions and
+proven field widenings and is executed by the caller.
 Publication and licensing remain undecided; the package is `UNLICENSED`.
 See [SPEC.md](./SPEC.md) for the full contract.

@@ -11,6 +11,7 @@ import {
   requireGeneratedTable,
 } from "./snapshot.js";
 import { compare, identifier, literal } from "./sql.js";
+import { safeWidening } from "./widen.js";
 
 function checked<T>(table: string, path: readonly string[], normalize: () => T): T {
   try {
@@ -122,18 +123,25 @@ export function migrate(
       fields.set(key, field);
     }
     const desiredPaths = new Set<string>();
+    const previousFields = table.fields.map((field) => ({
+      ...field,
+      type: fields.get(normalizePath(fieldPath(field)))?.kind ?? field.type,
+    }));
     for (const field of table.fields) {
       const key = normalizePath(fieldPath(field));
       desiredPaths.add(key);
       const previous = fields.get(key);
       if (previous) {
-        if (!equivalentField(table.name, field, previous))
-          fail(
-            table.name,
-            field.path,
-            "migration",
-            "Changing an existing field's type, assertions, or default requires a manual migration",
-          );
+        if (!equivalentField(table.name, field, previous)) {
+          if (!checked(table.name, field.path, () => safeWidening(field, previous)))
+            fail(
+              table.name,
+              field.path,
+              "migration",
+              "Cannot prove this field change preserves existing values and representation; a manual migration is required",
+            );
+          statements.push(renderField(table.name, field, true));
+        }
       } else {
         if (!acceptsNone(field.type))
           fail(
@@ -148,7 +156,7 @@ export function migrate(
     for (const [key, field] of fields) {
       if (
         !desiredPaths.has(key) &&
-        !checked(table.name, [field.name], () => inferredField(table.fields, field))
+        !checked(table.name, [field.name], () => inferredField(previousFields, field))
       )
         preserve(
           table.name,
