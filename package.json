@@ -1,6 +1,6 @@
 {
   "name": "zod-to-surreal",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Generate deterministic SurrealDB schema definitions from Zod schemas.",
   "keywords": [
     "zod",
