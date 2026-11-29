@@ -3,6 +3,12 @@
 Generate SurrealDB 4 schema definitions and conservative migration SQL from Zod 4
 schemas. The library returns text and a manifest; it never executes queries.
 
+## Installation
+
+```sh
+npm install zod-to-surreal zod surrealdb
+```
+
 ## Usage
 
 ```ts
@@ -242,5 +248,5 @@ are development dependencies only. See the SDK's
 The package provides ESM, TypeScript declarations, and source maps. `npm pack`
 runs all checks. There is no CommonJS build. Migration SQL supports additions and
 proven field widenings and is executed by the caller.
-Licensed under the [MIT License](./LICENSE). The package has not been published yet.
+Licensed under the [MIT License](./LICENSE).
 See [SPEC.md](./SPEC.md) for the full contract.
