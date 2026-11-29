@@ -237,6 +237,20 @@ credentials, a database server, or a network connection. The acceptance fixture
 combines the supported features, checks deterministic SQL, round-trips valid
 parsed data, and verifies representative values rejected by both systems.
 
+## Releases
+
+Push Conventional Commits to `main`. After the Node.js 22, 24, and 26 checks
+pass, GitHub Actions uses semantic-release to publish to npm through trusted
+publishing (OIDC), create a GitHub release and tag, and commit the package version.
+No npm token is needed. `fix:` publishes a patch, `feat:` a minor, and
+`BREAKING CHANGE:` a major; documentation and maintenance commits do not release.
+Do not bump versions or create release tags manually. The Release workflow can
+also be started manually to retry a failed run.
+
+The npm trusted publisher must authorize `jasny/zod-to-surreal`, workflow
+`publish.yml`, with publish permission. A new publisher must complete its first
+publication within two days.
+
 ## Compatibility and packaging
 
 Peer dependencies are `zod ^4.6.7` and `surrealdb ^2.2.2`, tested with 4.6.7 and
