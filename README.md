@@ -242,7 +242,8 @@ parsed data, and verifies representative values rejected by both systems.
 Push Conventional Commits to `main`. After the Node.js 22, 24, and 26 checks
 pass, GitHub Actions uses semantic-release to publish to npm through trusted
 publishing (OIDC), create a GitHub release and tag, and commit the package version.
-No npm token is needed. `fix:` publishes a patch, `feat:` a minor, and
+No npm token is needed. Published packages include build provenance linking them
+to this repository and workflow. `fix:` publishes a patch, `feat:` a minor, and
 `BREAKING CHANGE:` a major; documentation and maintenance commits do not release.
 Do not bump versions or create release tags manually. The Release workflow can
 also be started manually to retry a failed run.

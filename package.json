@@ -62,5 +62,13 @@
     "vite": "^8.0.0",
     "vitest": "5.1.2",
     "zod": "4.6.7"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jasny/zod-to-surreal.git"
+  },
+  "homepage": "https://github.com/jasny/zod-to-surreal#readme",
+  "bugs": {
+    "url": "https://github.com/jasny/zod-to-surreal/issues"
   }
 }
